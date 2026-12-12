@@ -285,10 +285,11 @@ button {
   padding: 5px 2px 2px;
   text-align: center;
   overflow: hidden;
-  border: 1px solid #48436d;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   background: #151a32;
   font-size: clamp(7px, 0.72vw, 11px);
   line-height: 1.1;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .board-size-50 .board-tile {
@@ -333,22 +334,30 @@ button {
   font-size: inherit;
 }
 
-.tile-green { --tile-color: #00e69a; border-color: #00b987; }
-.tile-blue { --tile-color: #278aff; border-color: #278aff; }
-.tile-red { --tile-color: #ff426c; border-color: #ff426c; }
-.tile-yellow { --tile-color: #ffc83d; border-color: #ffc83d; }
-.tile-airport { --tile-color: #268bff; border-color: #268bff; }
-.tile-utility { --tile-color: #00d9ff; border-color: #00d9ff; }
-.tile-tax { --tile-color: #ff6684; border-color: #ff6684; }
-.tile-surprise { --tile-color: #d946ef; border-color: #d946ef; }
-.tile-treasure { --tile-color: #ffc83d; border-color: #ffc83d; }
+.tile-green { --tile-color: #00e69a; }
+.tile-blue { --tile-color: #278aff; }
+.tile-red { --tile-color: #ff426c; }
+.tile-yellow { --tile-color: #ffc83d; }
+.tile-airport { --tile-color: #94a3b8; }
+.tile-utility { --tile-color: #22d3ee; }
+.tile-tax { --tile-color: #ff6684; }
+.tile-surprise { --tile-color: #d946ef; }
+.tile-treasure { --tile-color: #ffc83d; }
 
 .tile-corner {
   background: linear-gradient(145deg, #111d39, #19102f);
 }
 
 .tile-owned {
-  box-shadow: inset 0 0 0 2px var(--owner-color);
+  border: 1.5px solid var(--owner-color) !important;
+  box-shadow:
+    inset 0 0 10px color-mix(in srgb, var(--owner-color) 32%, transparent),
+    0 0 10px color-mix(in srgb, var(--owner-color) 58%, transparent);
+}
+
+.tile-has-active-pawn {
+  z-index: 20;
+  overflow: visible;
 }
 
 .corner-content {
@@ -379,6 +388,7 @@ button {
 }
 
 .mini-pawn {
+  position: relative;
   width: 25px;
   height: 25px;
   min-width: 25px;
@@ -393,6 +403,33 @@ button {
   line-height: 1;
   text-shadow: 0 0 8px currentColor;
   box-shadow: 0 0 9px currentColor;
+  transition: transform 0.14s ease;
+}
+
+.mini-pawn.pawn-moving {
+  transform: scale(1.16);
+}
+
+.pawn-arrow {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  line-height: 1;
+  color: currentColor;
+  text-shadow: 0 0 8px currentColor, 0 0 12px rgba(255, 255, 255, 0.85);
+  animation: pawnArrowBounce 0.65s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pawnArrowBounce {
+  0%, 100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -4px);
+  }
 }
 
 .board-centre {

@@ -75,6 +75,7 @@ export default function Game() {
   const [chatMessage, setChatMessage] = useState("");
   const [rolling, setRolling] = useState(false);
   const [displayPositions, setDisplayPositions] = useState({});
+  const [movingPlayers, setMovingPlayers] = useState({});
   const [actionError, setActionError] = useState("");
   const [auctionTime, setAuctionTime] = useState(0);
   const [auctionError, setAuctionError] = useState("");
@@ -161,14 +162,19 @@ export default function Game() {
 
         // If sent directly backwards or big jump, step smoothly (cap delay so long jumps stay snappy)
         const stepDelay = distance > 12 ? 55 : 140;
+        setMovingPlayers((curr) => ({ ...curr, [player.id]: true }));
 
         for (let step = 1; step <= distance; step += 1) {
           const nextPos = (prev + step) % boardSize;
+          const isFinalStep = step === distance;
           const timer = setTimeout(() => {
             setDisplayPositions((curr) => ({
               ...curr,
               [player.id]: nextPos,
             }));
+            if (isFinalStep) {
+              setMovingPlayers((curr) => ({ ...curr, [player.id]: false }));
+            }
           }, step * stepDelay);
           animationTimersRef.current[player.id].push(timer);
         }
@@ -800,17 +806,25 @@ export default function Game() {
                 : players.find((p) => p.properties?.includes(space.index));
               const houses = propState?.houses || 0;
               const isMortgaged = Boolean(propState?.mortgaged);
+              const hasActivePawn = players.some((player) => {
+                const pos = displayPositions[player.id] ?? player.position ?? 0;
+                return (
+                  pos === space.index &&
+                  (player.id === activePlayer?.id || movingPlayers[player.id])
+                );
+              });
 
               return (
                 <div
                   className={`board-tile tile-${space.type} ${
                     owner ? "tile-owned" : ""
-                  } ${isMortgaged ? "tile-mortgaged" : ""}`}
+                  } ${isMortgaged ? "tile-mortgaged" : ""} ${
+                    hasActivePawn ? "tile-has-active-pawn" : ""
+                  }`}
                   key={space.index}
                   style={{
                     ...space.position,
                     "--tile-color": space.stripColor,
-                    borderColor: space.type !== "corner" ? space.stripColor : undefined,
                     "--owner-color": owner?.color || "transparent",
                   }}
                 >
@@ -856,10 +870,12 @@ export default function Game() {
                     {players.map((player, playerIndex) => {
                       const position =
                         displayPositions[player.id] ?? player.position ?? 0;
+                      const isMoving = Boolean(movingPlayers[player.id]);
+                      const showArrow = isMoving || player.id === activePlayer?.id;
 
                       return position === space.index ? (
                         <span
-                          className="mini-pawn"
+                          className={`mini-pawn ${isMoving ? "pawn-moving" : ""}`}
                           key={player.id}
                           title={player.name}
                           style={{
@@ -868,6 +884,11 @@ export default function Game() {
                               player.color || PLAYER_COLORS[playerIndex % 6],
                           }}
                         >
+                          {showArrow && (
+                            <span className="pawn-arrow" aria-hidden="true">
+                              ▼
+                            </span>
+                          )}
                           ♟
                         </span>
                       ) : null;
