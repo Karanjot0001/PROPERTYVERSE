@@ -798,8 +798,9 @@ button {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(5, 5, 20, 0.82);
-  backdrop-filter: blur(8px);
+  background: rgba(5, 5, 20, 0.18);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .property-modal {
@@ -1212,10 +1213,11 @@ button {
   }
 }
 
-/* Compact property purchase popup */
+/* Compact property purchase popup (no background blur so board & owned list stay crisp) */
 .property-modal-overlay {
-  background: rgba(4, 5, 18, 0.25) !important;
-  backdrop-filter: blur(2px) !important;
+  background: rgba(4, 5, 18, 0.14) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   padding: 12px !important;
 }
 

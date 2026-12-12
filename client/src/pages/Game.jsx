@@ -9,7 +9,6 @@ import {
   BookOpen,
   Copy,
   LogOut,
-  Users,
   Building2,
   Dice5,
   ShoppingCart,
@@ -20,9 +19,7 @@ import {
   Flag,
   MessageCircle,
   History,
-  Shield,
   Zap,
-  CheckCircle2,
   Handshake,
   Send,
   Volume2,
@@ -1355,15 +1352,6 @@ export default function Game() {
             <div className="action-grid">
               <button
                 onClick={() => {
-                  if (pendingProperty !== null) buyProperty();
-                }}
-                disabled={pendingProperty === null}
-              >
-                <ShoppingCart /> Buy Property
-              </button>
-
-              <button
-                onClick={() => {
                   setActiveTab("trade");
                   setShowTradeModal(true);
                 }}
@@ -1388,44 +1376,6 @@ export default function Game() {
               <button onClick={() => setShowManager(true)}>
                 <BarChart3 /> View Properties
               </button>
-
-              <button
-                onClick={endTurn}
-                disabled={
-                  !isMyTurn ||
-                  !game?.hasRolled ||
-                  Boolean(game?.canRollAgain) ||
-                  !!auction ||
-                  pendingProperty !== null ||
-                  Boolean(pendingDebt)
-                }
-              >
-                <Flag /> End Turn
-              </button>
-            </div>
-
-            <p className="actions-note">
-              Property purchase and auction are connected to the game server.
-            </p>
-          </section>
-
-          <section className="game-panel turn-panel">
-            <h2>
-              <Shield size={18} /> Turn Indicator
-            </h2>
-            <div>
-              <CheckCircle2 /> Active: {activePlayer?.name || "—"} (Turn{" "}
-              {game?.turnNumber ?? 1})
-            </div>
-            <div>
-              <CheckCircle2 />{" "}
-              {isMyTurn ? "It is your turn" : "Waiting for active player"}
-            </div>
-            <div>
-              <CheckCircle2 /> Room: {room.code}
-            </div>
-            <div>
-              <Users /> {players.length} players in this room
             </div>
           </section>
         </aside>
