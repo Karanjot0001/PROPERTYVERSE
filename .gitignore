@@ -1,0 +1,15 @@
+# Dependencies & builds
+node_modules/
+dist/
+dist-ssr/
+
+# Environment secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Local backups, archives & OS files
+.backup/
+*.zip
+.DS_Store
+*.log
