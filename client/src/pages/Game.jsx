@@ -835,7 +835,12 @@ export default function Game() {
                     </div>
                   ) : (
                     <>
-                      <div className="tile-color-strip" />
+                      {space.type === "property" && (
+                        <span
+                          className="tile-group-dot"
+                          title={`${space.group} group`}
+                        />
+                      )}
                       {houses > 0 && (
                         <div className="tile-buildings" title={houses === 5 ? "Hotel" : `${houses} houses`}>
                           {houses === 5 ? (
