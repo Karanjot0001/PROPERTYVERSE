@@ -943,50 +943,72 @@ export default function Game() {
             <h2>Players ({players.length}/6)</h2>
 
             <div className="game-player-list">
-              {players.map((player, index) => (
-                <div
-                  className={`game-player-card ${
-                    index === game?.activePlayerIndex ? "active-player" : ""
-                  }`}
-                  key={player.id}
-                  style={{
-                    "--player-color": player.color || PLAYER_COLORS[index % 6],
-                  }}
-                >
-                  <div className="game-avatar">
-                    {player.name?.charAt(0).toUpperCase()}
+              {players.map((player, index) => {
+                let propertyWorth = 0;
+                for (const idx of player.properties || []) {
+                  const sp = spaces[idx];
+                  const st = game?.propertyStates?.[idx];
+                  if (!sp) continue;
+                  propertyWorth += st?.mortgaged
+                    ? Math.floor(sp.price / 2)
+                    : sp.price;
+                  if (sp.houseCost && st?.houses) {
+                    propertyWorth += st.houses * sp.houseCost;
+                  }
+                }
+                const totalWorth = player.bankrupt
+                  ? 0
+                  : Number(player.money ?? 0) + propertyWorth;
+
+                return (
+                  <div
+                    className={`game-player-card ${
+                      index === game?.activePlayerIndex ? "active-player" : ""
+                    }`}
+                    key={player.id}
+                    style={{
+                      "--player-color": player.color || PLAYER_COLORS[index % 6],
+                    }}
+                  >
+                    <div className="game-avatar">
+                      {player.name?.charAt(0).toUpperCase()}
+                    </div>
+
+                    <div className="game-player-details">
+                      <strong>
+                        {player.name}
+                        {player.id === myPlayerId ? " (You)" : ""}
+                      </strong>
+                      <span>
+                        {player.bankrupt
+                          ? "Bankrupt"
+                          : player.connected === false
+                            ? "Reconnecting..."
+                            : player.inJail
+                              ? `In Jail (${player.jailTurns || 0}/3)`
+                              : player.isHost
+                                ? "Room Host"
+                                : `Player ${index + 1}`}
+                      </span>
+                      <b>{formatMoney(player.money ?? 1500)}</b>
+                      <small className="player-worth-line">
+                        Props: {formatMoney(propertyWorth)} · Net:{" "}
+                        {formatMoney(totalWorth)}
+                      </small>
+                    </div>
+
+                    {index === game?.activePlayerIndex && (
+                      <span className="your-turn-tag">
+                        {player.id === myPlayerId ? "YOUR TURN" : "TURN"}
+                      </span>
+                    )}
+
+                    {player.isHost && (
+                      <Crown size={17} className="player-crown" />
+                    )}
                   </div>
-
-                  <div className="game-player-details">
-                    <strong>
-                      {player.name}
-                      {player.id === myPlayerId ? " (You)" : ""}
-                    </strong>
-                    <span>
-                      {player.bankrupt
-                        ? "Bankrupt"
-                        : player.connected === false
-                          ? "Reconnecting..."
-                          : player.inJail
-                            ? `In Jail (${player.jailTurns || 0}/3)`
-                            : player.isHost
-                              ? "Room Host"
-                              : `Player ${index + 1}`}
-                    </span>
-                    <b>{formatMoney(player.money ?? 1500)}</b>
-                  </div>
-
-                  {index === game?.activePlayerIndex && (
-                    <span className="your-turn-tag">
-                      {player.id === myPlayerId ? "YOUR TURN" : "TURN"}
-                    </span>
-                  )}
-
-                  {player.isHost && (
-                    <Crown size={17} className="player-crown" />
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
 

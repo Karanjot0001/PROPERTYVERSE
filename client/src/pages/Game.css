@@ -203,6 +203,13 @@ button {
   color: #00e69a;
 }
 
+.player-worth-line {
+  font-size: 10px;
+  color: #ffc83d;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .your-turn-tag {
   margin-left: auto;
   padding: 5px 7px;
