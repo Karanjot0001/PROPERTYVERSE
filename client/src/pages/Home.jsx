@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { socket } from "../socket";
+import { DEFAULT_MAP_SIZE, MAP_LABELS, VALID_MAP_SIZES } from "../data/board";
 import { getPlayerId, saveRoomSession, setPlayerId } from "../utils/session";
 import "./Home.css";
 
@@ -23,6 +24,7 @@ export default function Home() {
   const [mode, setMode] = useState(() => (inviteCode ? "join" : ""));
   const [playerName, setPlayerName] = useState("");
   const [roomCode, setRoomCode] = useState(() => inviteCode);
+  const [mapSize, setMapSize] = useState(DEFAULT_MAP_SIZE);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -59,7 +61,7 @@ export default function Home() {
 
       const data =
         mode === "create"
-          ? { playerName: name, playerId }
+          ? { playerName: name, playerId, mapSize }
           : { playerName: name, roomCode: code, playerId };
 
       socket.emit(eventName, data, (response) => {
@@ -239,6 +241,28 @@ export default function Home() {
                 autoFocus
                 disabled={loading}
               />
+
+              {mode === "create" && (
+                <>
+                  <label>MAP SIZE (COUNTRIES &amp; SPACES)</label>
+                  <div className="map-size-grid">
+                    {VALID_MAP_SIZES.map((size) => (
+                      <button
+                        type="button"
+                        key={size}
+                        className={`map-size-option ${
+                          mapSize === size ? "selected" : ""
+                        }`}
+                        onClick={() => setMapSize(size)}
+                        disabled={loading}
+                      >
+                        <strong>{size}</strong>
+                        <span>{MAP_LABELS[size].subtitle}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
 
               {mode === "join" && (
                 <>

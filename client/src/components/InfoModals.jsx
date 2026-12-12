@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { BookOpen, Crown, Trophy, User, X } from "lucide-react";
-import { BOARD_SPACES, formatMoney } from "../data/board";
+import { formatMoney, getBoardConfig } from "../data/board";
 import { getServerUrl } from "../socket";
 
 export function RulesModal({ onClose }) {
@@ -68,7 +68,8 @@ export function RulesModal({ onClose }) {
   );
 }
 
-export function LeaderboardModal({ players, propertyStates, onClose }) {
+export function LeaderboardModal({ mapSize, players, propertyStates, onClose }) {
+  const spaces = getBoardConfig(mapSize).spaces;
   const [globalLeaders, setGlobalLeaders] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -94,7 +95,7 @@ export function LeaderboardModal({ players, propertyStates, onClose }) {
     .map((p) => {
       let worth = p.bankrupt ? 0 : Number(p.money || 0);
       for (const idx of p.properties || []) {
-        const sp = BOARD_SPACES[idx];
+        const sp = spaces[idx];
         const st = propertyStates?.[idx];
         if (!sp) continue;
         worth += st?.mortgaged ? Math.floor(sp.price / 2) : sp.price;

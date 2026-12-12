@@ -36,9 +36,9 @@ import {
   VictoryModal,
 } from "../components/InfoModals";
 import {
-  BOARD_SPACES,
   PLAYER_COLORS,
   formatMoney,
+  getBoardConfig,
   getBoardPosition,
   getTileColor,
 } from "../data/board";
@@ -110,14 +110,25 @@ export default function Game() {
     !pendingDebt &&
     !rolling;
 
+  const boardConfig = useMemo(
+    () => getBoardConfig(room?.mapSize || 40),
+    [room?.mapSize]
+  );
+  const spaces = boardConfig.spaces;
+  const boardSize = spaces.length;
+
   const board = useMemo(
     () =>
-      BOARD_SPACES.map((space) => ({
+      spaces.map((space) => ({
         ...space,
-        position: getBoardPosition(space.index),
+        position: getBoardPosition(
+          space.index,
+          boardConfig.cols,
+          boardConfig.rows
+        ),
         stripColor: getTileColor(space),
       })),
-    []
+    [spaces, boardConfig.cols, boardConfig.rows]
   );
 
   // Tile-by-tile pawn movement animation without stale closures.
@@ -140,7 +151,7 @@ export default function Game() {
         }
         animationTimersRef.current[player.id] = [];
 
-        const distance = (target - prev + 40) % 40;
+        const distance = (target - prev + boardSize) % boardSize;
         prevPositionsRef.current[player.id] = target;
 
         if (distance === 0) {
@@ -152,7 +163,7 @@ export default function Game() {
         const stepDelay = distance > 12 ? 55 : 140;
 
         for (let step = 1; step <= distance; step += 1) {
-          const nextPos = (prev + step) % 40;
+          const nextPos = (prev + step) % boardSize;
           const timer = setTimeout(() => {
             setDisplayPositions((curr) => ({
               ...curr,
@@ -163,7 +174,7 @@ export default function Game() {
         }
       }
     });
-  }, [players]);
+  }, [players, boardSize]);
 
   useEffect(() => {
     const timersMap = animationTimersRef.current;
@@ -487,6 +498,7 @@ export default function Game() {
       {showManager && (
         <PropertyManagerModal
           roomCode={room.code}
+          mapSize={boardConfig.mapSize}
           me={me}
           propertyStates={game?.propertyStates}
           onClose={() => setShowManager(false)}
@@ -499,6 +511,7 @@ export default function Game() {
       )}
       {infoModal === "leaderboard" && (
         <LeaderboardModal
+          mapSize={boardConfig.mapSize}
           players={players}
           propertyStates={game?.propertyStates}
           onClose={() => setInfoModal(null)}
@@ -546,14 +559,18 @@ export default function Game() {
       )}
 
       {/* PROPERTY PURCHASE POPUP */}
-      {pendingProperty !== null && (
+      {pendingProperty !== null && spaces[pendingProperty] && (
         <div className="property-modal-overlay">
           <div className="property-modal">
             <span className="modal-eyebrow">PROPERTY AVAILABLE</span>
-            <Building2 size={42} />
-            <h2>{BOARD_SPACES[pendingProperty].name}</h2>
+            {spaces[pendingProperty].flag ? (
+              <div className="modal-flag">{spaces[pendingProperty].flag}</div>
+            ) : (
+              <Building2 size={42} />
+            )}
+            <h2>{spaces[pendingProperty].name}</h2>
             <div className="modal-price">
-              {formatMoney(BOARD_SPACES[pendingProperty].price)}
+              {formatMoney(spaces[pendingProperty].price)}
             </div>
             <p>
               You landed on an unowned property. Would you like to buy it or
@@ -563,7 +580,7 @@ export default function Game() {
             <button
               className="buy-property-modal"
               onClick={buyProperty}
-              disabled={(me?.money ?? 0) < BOARD_SPACES[pendingProperty].price}
+              disabled={(me?.money ?? 0) < spaces[pendingProperty].price}
             >
               <ShoppingCart size={17} /> Buy Property
             </button>
@@ -749,7 +766,10 @@ export default function Game() {
                     </strong>
                     {player.properties.map((propertyIndex) => (
                       <div className="owned-property" key={propertyIndex}>
-                        {BOARD_SPACES[propertyIndex]?.name}
+                        {spaces[propertyIndex]?.flag
+                          ? `${spaces[propertyIndex].flag} `
+                          : ""}
+                        {spaces[propertyIndex]?.name}
                       </div>
                     ))}
                   </div>
@@ -765,7 +785,13 @@ export default function Game() {
         </aside>
 
         <section className="board-section">
-          <div className="property-board">
+          <div
+            className={`property-board board-size-${boardConfig.mapSize}`}
+            style={{
+              "--board-cols": boardConfig.cols,
+              "--board-rows": boardConfig.rows,
+            }}
+          >
             {board.map((space) => {
               const propState = game?.propertyStates?.[space.index];
               const ownerId = propState?.ownerId;
@@ -809,7 +835,8 @@ export default function Game() {
                       )}
                       {isMortgaged && <span className="tile-mortgaged-tag">M</span>}
                       <span className="tile-icon">
-                        {space.icon ||
+                        {space.flag ||
+                          space.icon ||
                           (space.type === "airport"
                             ? "✈"
                             : space.type === "utility"
@@ -850,7 +877,13 @@ export default function Game() {
               );
             })}
 
-            <div className="board-centre">
+            <div
+              className="board-centre"
+              style={{
+                gridColumn: `2 / ${boardConfig.cols}`,
+                gridRow: `2 / ${boardConfig.rows}`,
+              }}
+            >
               <div className="centre-brand">
                 <Crown size={30} />
                 <h2>PROPERTYVERSE</h2>
@@ -1034,6 +1067,7 @@ export default function Game() {
               {activeTab === "trade" && (
                 <TradeCenter
                   roomCode={room.code}
+                  mapSize={boardConfig.mapSize}
                   players={players}
                   me={me}
                   trades={game?.trades}

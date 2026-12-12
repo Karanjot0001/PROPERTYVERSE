@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Check, Clock, Handshake, Shield, X } from "lucide-react";
-import { BOARD_SPACES, formatMoney } from "../data/board";
+import { formatMoney, getBoardConfig } from "../data/board";
 import { socket } from "../socket";
 
-export default function TradeCenter({ roomCode, players, me, trades }) {
+export default function TradeCenter({ roomCode, mapSize, players, me, trades }) {
+  const spaces = getBoardConfig(mapSize).spaces;
   const partners = players.filter((p) => p.id !== me?.id && !p.bankrupt);
 
   const [partnerId, setPartnerId] = useState("");
@@ -136,7 +137,8 @@ export default function TradeCenter({ roomCode, players, me, trades }) {
                     className={`trade-chip ${offerProps.includes(idx) ? "selected" : ""}`}
                     onClick={() => toggleItem(offerProps, setOfferProps, idx)}
                   >
-                    {BOARD_SPACES[idx]?.name}
+                    {spaces[idx]?.flag ? `${spaces[idx].flag} ` : ""}
+                    {spaces[idx]?.name}
                   </button>
                 ))}
               </div>
@@ -154,7 +156,8 @@ export default function TradeCenter({ roomCode, players, me, trades }) {
                     className={`trade-chip ${requestProps.includes(idx) ? "selected" : ""}`}
                     onClick={() => toggleItem(requestProps, setRequestProps, idx)}
                   >
-                    {BOARD_SPACES[idx]?.name}
+                    {spaces[idx]?.flag ? `${spaces[idx].flag} ` : ""}
+                    {spaces[idx]?.name}
                   </button>
                 ))}
               </div>
@@ -192,7 +195,7 @@ export default function TradeCenter({ roomCode, players, me, trades }) {
                     {trade.offerCash > 0 ? formatMoney(trade.offerCash) : "$0"}
                     {trade.offerProperties.length > 0 &&
                       ` + ${trade.offerProperties
-                        .map((i) => BOARD_SPACES[i]?.name)
+                        .map((i) => spaces[i]?.name)
                         .join(", ")}`}
                   </div>
                   <div>
@@ -200,7 +203,7 @@ export default function TradeCenter({ roomCode, players, me, trades }) {
                     {trade.requestCash > 0 ? formatMoney(trade.requestCash) : "$0"}
                     {trade.requestProperties.length > 0 &&
                       ` + ${trade.requestProperties
-                        .map((i) => BOARD_SPACES[i]?.name)
+                        .map((i) => spaces[i]?.name)
                         .join(", ")}`}
                   </div>
                 </div>

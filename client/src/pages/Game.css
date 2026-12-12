@@ -261,10 +261,10 @@ button {
 
 .property-board {
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: var(--board-cols, 11) / var(--board-rows, 11);
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  grid-template-rows: repeat(11, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--board-cols, 11), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--board-rows, 11), minmax(0, 1fr));
   padding: 7px;
   gap: 2px;
   border-radius: 23px;
@@ -281,14 +281,31 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 3px;
+  gap: 1px;
+  padding: 5px 2px 2px;
   text-align: center;
   overflow: hidden;
   border: 1px solid #48436d;
   background: #151a32;
-  font-size: clamp(7px, 0.75vw, 12px);
-  line-height: 1.15;
+  font-size: clamp(7px, 0.72vw, 11px);
+  line-height: 1.1;
+}
+
+.board-size-50 .board-tile {
+  font-size: clamp(6px, 0.56vw, 9.5px);
+  padding: 4px 1px 1px;
+}
+
+.board-size-50 .tile-icon {
+  font-size: clamp(10px, 1.1vw, 16px);
+}
+
+.board-size-20 .board-tile {
+  font-size: clamp(9px, 0.95vw, 14px);
+}
+
+.board-size-20 .tile-icon {
+  font-size: clamp(16px, 2vw, 28px);
 }
 
 .tile-color-strip {
@@ -296,13 +313,14 @@ button {
   top: 0;
   left: 0;
   width: 100%;
-  height: 5px;
+  height: 4px;
   background: var(--tile-color);
   box-shadow: 0 0 7px var(--tile-color);
 }
 
 .tile-icon {
-  font-size: clamp(12px, 1.5vw, 23px);
+  font-size: clamp(12px, 1.35vw, 20px);
+  line-height: 1.05;
 }
 
 .board-tile strong {
@@ -1109,9 +1127,9 @@ button {
   }
 
   .property-board {
-    width: min(100%, calc(100dvh - 105px));
+    width: min(100%, calc((100dvh - 105px) * var(--board-cols, 11) / var(--board-rows, 11)));
     max-height: 100%;
-    aspect-ratio: 1;
+    aspect-ratio: var(--board-cols, 11) / var(--board-rows, 11);
   }
 
   .board-centre {
@@ -1154,53 +1172,44 @@ button {
 
 /* Compact property purchase popup */
 .property-modal-overlay {
-  background: rgba(4, 5, 18, 0.28) !important;
+  background: rgba(4, 5, 18, 0.25) !important;
   backdrop-filter: blur(2px) !important;
   padding: 12px !important;
 }
 
-.property-modal,
-.buy-property-modal {
-  width: min(360px, 90vw) !important;
-  max-width: 360px !important;
-  padding: 20px !important;
-  border-radius: 16px !important;
-  gap: 10px !important;
+.property-modal {
+  width: min(350px, 90vw);
+  max-width: 90vw;
+  padding: 18px;
+  border-radius: 16px;
+  box-sizing: border-box;
 }
 
-.property-modal h2,
-.buy-property-modal h2 {
-  font-size: 21px !important;
-  margin: 5px 0 !important;
+.property-modal h2 {
+  font-size: 21px;
+  margin: 5px 0;
 }
 
-.property-modal p,
-.buy-property-modal p {
-  font-size: 12px !important;
-  line-height: 1.5 !important;
-  margin: 4px 0 8px !important;
+.property-modal p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 4px 0 8px;
 }
 
-.property-modal button,
-.buy-property-modal button {
-  min-height: 42px !important;
-  padding: 9px 12px !important;
-  font-size: 13px !important;
+.buy-property-modal,
+.start-auction-modal {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 9px 12px;
+  font-size: 13px;
 }
 
-
-/* Keep the game board visible behind the popup */
-.property-modal-overlay {
-  background: rgba(4, 5, 18, 0.12) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-.property-modal,
-.buy-property-modal {
-  width: min(340px, 88vw) !important;
-  max-width: 340px !important;
-  padding: 16px !important;
+.modal-flag {
+  font-size: 40px;
+  line-height: 1;
+  margin: 4px 0;
 }
 
 .offline-dot {

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { socket } from "../socket";
+import { VALID_MAP_SIZES } from "../data/board";
 import {
   clearRoomSession,
   getPlayerId,
@@ -206,6 +207,16 @@ export default function Lobby() {
     });
   };
 
+  const changeMapSize = (size) => {
+    if (!isHost) return;
+    setError("");
+    socket.emit("set-map-size", { roomCode: room.code, mapSize: size }, (res) => {
+      if (!res?.success) {
+        setError(res?.message || "Could not update map size.");
+      }
+    });
+  };
+
   return (
     <main className="lobby-page">
       <nav className="lobby-navbar">
@@ -342,6 +353,28 @@ export default function Lobby() {
                 <span>Your role</span>
                 <strong>{isHost ? "Host" : "Player"}</strong>
               </div>
+
+              <div className="rule-row">
+                <span>Map Size</span>
+                <strong>{room.mapSize || 40} Spaces</strong>
+              </div>
+
+              {isHost && (
+                <div className="lobby-map-picker">
+                  {VALID_MAP_SIZES.map((size) => (
+                    <button
+                      type="button"
+                      key={size}
+                      className={`lobby-map-chip ${
+                        (room.mapSize || 40) === size ? "active" : ""
+                      }`}
+                      onClick={() => changeMapSize(size)}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="lobby-action-panel">

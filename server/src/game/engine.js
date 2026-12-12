@@ -2,13 +2,12 @@ const crypto = require("crypto");
 const {
   STARTING_MONEY,
   PASS_START_REWARD,
-  JAIL_INDEX,
   JAIL_BAIL,
-  BOARD_SIZE,
   AUCTION_DURATION_MS,
   PLAYER_COLORS,
-  BOARD_SPACES,
-  GROUP_MEMBERS,
+  DEFAULT_MAP_SIZE,
+  normalizeMapSize,
+  getBoardConfig,
   getSpace,
   isPurchasable,
 } = require("../data/board");
@@ -96,6 +95,7 @@ function serializeRoom(room) {
   return {
     code: room.code,
     status: room.status,
+    mapSize: normalizeMapSize(room.mapSize),
     hostId: room.hostId,
     players: room.players.map(serializePlayer),
     game: serializeGame(room.game),
@@ -116,9 +116,10 @@ function addLog(room, text, type = "info") {
   }
 }
 
-function createInitialPropertyStates() {
+function createInitialPropertyStates(mapSize = DEFAULT_MAP_SIZE) {
   const states = {};
-  for (const space of BOARD_SPACES) {
+  const config = getBoardConfig(mapSize);
+  for (const space of config.spaces) {
     if (isPurchasable(space)) {
       states[space.index] = {
         ownerId: null,
@@ -130,7 +131,7 @@ function createInitialPropertyStates() {
   return states;
 }
 
-function createRoom({ rooms, playerName, playerId, socketId }) {
+function createRoom({ rooms, playerName, playerId, socketId, mapSize = DEFAULT_MAP_SIZE }) {
   const code = generateRoomCode(rooms);
   const stableId = playerId || createId("player");
 
@@ -138,6 +139,7 @@ function createRoom({ rooms, playerName, playerId, socketId }) {
     code,
     hostId: stableId,
     status: "waiting",
+    mapSize: normalizeMapSize(mapSize),
     createdAt: Date.now(),
     disconnectTimers: new Map(),
     players: [
@@ -189,7 +191,7 @@ function startGameState(room) {
     lastAction: "Game started! Roll the dice to begin.",
     turnNumber: 1,
     auction: null,
-    propertyStates: createInitialPropertyStates(),
+    propertyStates: createInitialPropertyStates(room.mapSize),
     trades: [],
     logs: [
       {
@@ -260,12 +262,12 @@ function transferProperty(room, fromPlayer, toPlayer, propertyIndex) {
 }
 
 function groupHasBuildings(room, group) {
-  const members = GROUP_MEMBERS[group] || [];
+  const members = getBoardConfig(room.mapSize).groupMembers[group] || [];
   return members.some((idx) => (room.game.propertyStates[idx]?.houses || 0) > 0);
 }
 
 function groupHasMortgaged(room, group) {
-  const members = GROUP_MEMBERS[group] || [];
+  const members = getBoardConfig(room.mapSize).groupMembers[group] || [];
   return members.some((idx) => Boolean(room.game.propertyStates[idx]?.mortgaged));
 }
 
@@ -276,7 +278,7 @@ function buildHouse(room, player, propertyIndex) {
   if (player.bankrupt) return { error: "Bankrupt players cannot build." };
   if (room.game.auction) return { error: "Finish the auction before building." };
 
-  const space = getSpace(propertyIndex);
+  const space = getSpace(propertyIndex, room.mapSize);
   if (!space || space.type !== "property") {
     return { error: "Houses can only be built on residential properties." };
   }
@@ -298,7 +300,7 @@ function buildHouse(room, player, propertyIndex) {
     return { error: `${space.name} already has a hotel.` };
   }
 
-  const groupMembers = GROUP_MEMBERS[space.group] || [];
+  const groupMembers = getBoardConfig(room.mapSize).groupMembers[space.group] || [];
   const minHouses = Math.min(
     ...groupMembers.map((idx) => room.game.propertyStates[idx]?.houses || 0)
   );
@@ -323,7 +325,7 @@ function sellHouse(room, player, propertyIndex) {
     return { error: "Game is not running." };
   }
 
-  const space = getSpace(propertyIndex);
+  const space = getSpace(propertyIndex, room.mapSize);
   if (!space || space.type !== "property") {
     return { error: "No buildings on this space." };
   }
@@ -337,7 +339,7 @@ function sellHouse(room, player, propertyIndex) {
     return { error: "There are no houses to sell on this property." };
   }
 
-  const groupMembers = GROUP_MEMBERS[space.group] || [];
+  const groupMembers = getBoardConfig(room.mapSize).groupMembers[space.group] || [];
   const maxHouses = Math.max(
     ...groupMembers.map((idx) => room.game.propertyStates[idx]?.houses || 0)
   );
@@ -358,7 +360,7 @@ function mortgageProperty(room, player, propertyIndex) {
     return { error: "Game is not running." };
   }
 
-  const space = getSpace(propertyIndex);
+  const space = getSpace(propertyIndex, room.mapSize);
   if (!space || !isPurchasable(space)) {
     return { error: "Invalid property." };
   }
@@ -393,7 +395,7 @@ function unmortgageProperty(room, player, propertyIndex) {
     return { error: "Game is not running." };
   }
 
-  const space = getSpace(propertyIndex);
+  const space = getSpace(propertyIndex, room.mapSize);
   if (!space || !isPurchasable(space)) {
     return { error: "Invalid property." };
   }
@@ -448,7 +450,7 @@ function validateTradeOffer(room, trade) {
 
   for (const idx of trade.offerProperties) {
     const state = room.game.propertyStates[idx];
-    const space = getSpace(idx);
+    const space = getSpace(idx, room.mapSize);
     if (!state || state.ownerId !== fromPlayer.id) {
       return { error: `${fromPlayer.name} no longer owns ${space?.name || idx}.` };
     }
@@ -459,7 +461,7 @@ function validateTradeOffer(room, trade) {
 
   for (const idx of trade.requestProperties) {
     const state = room.game.propertyStates[idx];
-    const space = getSpace(idx);
+    const space = getSpace(idx, room.mapSize);
     if (!state || state.ownerId !== toPlayer.id) {
       return { error: `${toPlayer.name} no longer owns ${space?.name || idx}.` };
     }
@@ -483,7 +485,7 @@ function validateTradeOffer(room, trade) {
 function calculatePlayerNetWorth(room, player) {
   let worth = Math.max(0, Number(player.money || 0));
   for (const idx of player.properties || []) {
-    const space = getSpace(idx);
+    const space = getSpace(idx, room.mapSize);
     const state = room.game?.propertyStates?.[idx];
     if (!space) continue;
     worth += state?.mortgaged ? Math.floor(space.price / 2) : space.price;
@@ -529,7 +531,7 @@ function declareBankruptcy(room, player) {
   // Liquidate any houses/hotels on player's properties at 50% value
   let cashPool = Math.max(0, Number(player.money || 0));
   for (const idx of player.properties || []) {
-    const space = getSpace(idx);
+    const space = getSpace(idx, room.mapSize);
     const state = room.game.propertyStates[idx];
     if (space?.houseCost && state?.houses > 0) {
       cashPool += state.houses * Math.floor(space.houseCost / 2);
@@ -631,6 +633,7 @@ function hydrateRoomFromSnapshot(snapshot) {
   return {
     code: snapshot.code,
     status: snapshot.status,
+    mapSize: normalizeMapSize(snapshot.mapSize),
     hostId: snapshot.hostId,
     createdAt: Date.now(),
     disconnectTimers: new Map(),
@@ -649,7 +652,7 @@ function hydrateRoomFromSnapshot(snapshot) {
 }
 
 function ownsFullGroup(room, playerId, group) {
-  const members = GROUP_MEMBERS[group];
+  const members = getBoardConfig(room.mapSize).groupMembers[group];
   if (!members || !members.length) return false;
   return members.every(
     (idx) => room.game.propertyStates[idx]?.ownerId === playerId
@@ -660,16 +663,17 @@ function calculateRent(room, space, diceTotal = 7) {
   if (!space || !isPurchasable(space)) return 0;
   const state = room.game.propertyStates[space.index];
   if (!state?.ownerId || state.mortgaged) return 0;
+  const { groupMembers } = getBoardConfig(room.mapSize);
 
   if (space.type === "airport") {
-    const ownedCount = GROUP_MEMBERS.airport.filter(
+    const ownedCount = (groupMembers.airport || []).filter(
       (idx) => room.game.propertyStates[idx]?.ownerId === state.ownerId
     ).length;
     return space.rent[Math.max(0, ownedCount - 1)] || 25;
   }
 
   if (space.type === "utility") {
-    const ownedCount = GROUP_MEMBERS.utility.filter(
+    const ownedCount = (groupMembers.utility || []).filter(
       (idx) => room.game.propertyStates[idx]?.ownerId === state.ownerId
     ).length;
     const multiplier = ownedCount >= 2 ? 10 : 4;
@@ -715,7 +719,8 @@ function chargePlayer(room, player, amount, creditorId, reason) {
 }
 
 function sendPlayerToJail(room, player, reasonText) {
-  player.position = JAIL_INDEX;
+  const { jailIndex } = getBoardConfig(room.mapSize);
+  player.position = jailIndex;
   player.inJail = true;
   player.jailTurns = 0;
   room.game.canRollAgain = false;
@@ -727,6 +732,7 @@ function sendPlayerToJail(room, player, reasonText) {
 }
 
 function resolveCard(room, player, space, diceTotal) {
+  const config = getBoardConfig(room.mapSize);
   const card = drawCard(space.type);
   room.game.lastCard = {
     ...card,
@@ -789,7 +795,11 @@ function resolveCard(room, player, space, diceTotal) {
     }
     case "move_to": {
       const oldPos = player.position;
-      const target = card.targetIndex;
+      let target = card.targetIndex ?? 0;
+      if (card.targetId) {
+        const found = config.spaces.find((s) => s.id === card.targetId);
+        if (found) target = found.index;
+      }
       if (card.collectStart && (target <= oldPos || target === 0)) {
         player.money += PASS_START_REWARD;
         addLog(
@@ -805,7 +815,7 @@ function resolveCard(room, player, space, diceTotal) {
     case "move_relative": {
       const oldPos = player.position;
       const raw = oldPos + card.steps;
-      if (card.steps > 0 && raw >= BOARD_SIZE) {
+      if (card.steps > 0 && raw >= config.boardSize) {
         player.money += PASS_START_REWARD;
         addLog(
           room,
@@ -813,7 +823,7 @@ function resolveCard(room, player, space, diceTotal) {
           "reward"
         );
       }
-      player.position = ((raw % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
+      player.position = ((raw % config.boardSize) + config.boardSize) % config.boardSize;
       resolveLanding(room, player, diceTotal, true);
       break;
     }
@@ -823,7 +833,7 @@ function resolveCard(room, player, space, diceTotal) {
 }
 
 function resolveLanding(room, player, diceTotal, fromCard = false) {
-  const space = getSpace(player.position);
+  const space = getSpace(player.position, room.mapSize);
   if (!space) return;
 
   if (space.type === "corner") {
@@ -919,7 +929,7 @@ function validateLandingPurchase(room, playerId, propertyIndex) {
     return { error: "You are not on this property." };
   }
 
-  const space = getSpace(propertyIndex);
+  const space = getSpace(propertyIndex, room.mapSize);
   if (!isPurchasable(space)) {
     return { error: "This space cannot be purchased." };
   }
@@ -969,9 +979,7 @@ function advanceTurn(room) {
 module.exports = {
   STARTING_MONEY,
   PASS_START_REWARD,
-  JAIL_INDEX,
   JAIL_BAIL,
-  BOARD_SIZE,
   AUCTION_DURATION_MS,
   MAX_PLAYERS,
   MIN_PLAYERS,

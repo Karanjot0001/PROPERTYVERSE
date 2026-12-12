@@ -14,7 +14,7 @@ const SURPRISE_CARDS = [
     title: "Alpine Summit Invitation",
     description: "Fly to Zurich. If you pass Start, collect $200.",
     action: "move_to",
-    targetIndex: 39,
+    targetId: "zurich",
     collectStart: true,
   },
   {

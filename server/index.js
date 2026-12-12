@@ -5,11 +5,13 @@ const cors = require("cors");
 const { Server } = require("socket.io");
 
 const {
-  BOARD_SIZE,
   PASS_START_REWARD,
   JAIL_BAIL,
   AUCTION_DURATION_MS,
   PLAYER_COLORS,
+  VALID_MAP_SIZES,
+  normalizeMapSize,
+  getBoardConfig,
   getSpace,
 } = require("./src/data/board");
 const {
@@ -341,7 +343,7 @@ io.on("connection", (socket) => {
   console.log("Socket connected:", socket.id, "playerId:", socket.data.playerId || "none");
 
   // CREATE ROOM
-  socket.on("create-room", ({ playerName, playerId } = {}, callback) => {
+  socket.on("create-room", ({ playerName, playerId, mapSize } = {}, callback) => {
     const name = String(playerName || "").trim();
     const stableId =
       (typeof playerId === "string" && playerId.trim()) ||
@@ -361,6 +363,7 @@ io.on("connection", (socket) => {
       playerName: name,
       playerId: stableId,
       socketId: socket.id,
+      mapSize: normalizeMapSize(mapSize),
     });
 
     socket.join(room.code);
@@ -553,6 +556,30 @@ io.on("connection", (socket) => {
     callback?.({ success: true, ready: player.ready });
   });
 
+  // CHANGE MAP SIZE (host only, waiting lobby)
+  socket.on("set-map-size", ({ roomCode, mapSize } = {}, callback) => {
+    const code = String(roomCode || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    const player = resolveAuthorizedPlayer(room, socket);
+
+    if (!room || !player || room.hostId !== player.id) {
+      return callback?.({ success: false, message: "Only the host can change map size." });
+    }
+
+    if (room.status !== "waiting") {
+      return callback?.({ success: false, message: "Cannot change map size after game starts." });
+    }
+
+    const sizeNum = Number(mapSize);
+    if (!VALID_MAP_SIZES.includes(sizeNum)) {
+      return callback?.({ success: false, message: "Map size must be 20, 30, 40, or 50." });
+    }
+
+    room.mapSize = sizeNum;
+    emitRoomUpdate(room.code);
+    callback?.({ success: true, mapSize: room.mapSize });
+  });
+
   // START GAME
   socket.on("start-game", ({ roomCode } = {}, callback) => {
     const code = String(roomCode || "").trim().toUpperCase();
@@ -739,17 +766,18 @@ io.on("connection", (socket) => {
       }
     }
 
+    const { boardSize } = getBoardConfig(room.mapSize);
     const oldPosition = currentPlayer.position;
-    const newPosition = (oldPosition + total) % BOARD_SIZE;
+    const newPosition = (oldPosition + total) % boardSize;
 
     let actionMessage = `${currentPlayer.name} rolled ${die1} + ${die2} (${total}).`;
-    if (oldPosition + total >= BOARD_SIZE) {
+    if (oldPosition + total >= boardSize) {
       currentPlayer.money += PASS_START_REWARD;
       actionMessage += ` Passed Start (+$${PASS_START_REWARD}).`;
     }
 
     currentPlayer.position = newPosition;
-    const landedSpace = getSpace(newPosition);
+    const landedSpace = getSpace(newPosition, room.mapSize);
     actionMessage += ` Landed on ${landedSpace?.name || `Space ${newPosition}`}.`;
     addLog(room, actionMessage, "roll");
 

@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { Building2, Hammer, Landmark, X } from "lucide-react";
-import { BOARD_SPACES, formatMoney, getTileColor } from "../data/board";
+import { formatMoney, getBoardConfig, getTileColor } from "../data/board";
 import { socket } from "../socket";
 
 export default function PropertyManagerModal({
   roomCode,
+  mapSize,
   me,
   propertyStates,
   onClose,
 }) {
   const [feedback, setFeedback] = useState("");
+  const spaces = getBoardConfig(mapSize).spaces;
 
   if (!me) return null;
 
@@ -56,7 +58,7 @@ export default function PropertyManagerModal({
         ) : (
           <div className="manager-list">
             {ownedIndices.map((idx) => {
-              const space = BOARD_SPACES[idx];
+              const space = spaces[idx];
               const state = propertyStates?.[idx] || { houses: 0, mortgaged: false };
               const houses = state.houses || 0;
               const mortgageVal = Math.floor((space?.price || 0) / 2);
@@ -70,6 +72,7 @@ export default function PropertyManagerModal({
                   />
                   <div className="manager-info">
                     <strong>
+                      {space?.flag ? `${space.flag} ` : ""}
                       {space?.name}
                       {state.mortgaged && (
                         <span className="mortgaged-pill">MORTGAGED</span>
