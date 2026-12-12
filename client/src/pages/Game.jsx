@@ -27,6 +27,7 @@ import {
   Send,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { socket } from "../socket";
 import PropertyManagerModal from "../components/PropertyManagerModal";
@@ -94,6 +95,8 @@ export default function Game() {
   const [auctionError, setAuctionError] = useState("");
   const [dismissedCardAt, setDismissedCardAt] = useState(null);
   const [showManager, setShowManager] = useState(false);
+  const [showTradeModal, setShowTradeModal] = useState(false);
+  const [dismissedTradeIds, setDismissedTradeIds] = useState([]);
   const [infoModal, setInfoModal] = useState(null);
   const [inspectedSpace, setInspectedSpace] = useState(null);
   const [muted, setMuted] = useState(() => isSoundMuted());
@@ -557,9 +560,20 @@ export default function Game() {
     ...localNotices.map((text, i) => ({ id: `local_${i}`, text, timestamp: null })),
   ];
   const chatMessages = game?.chat || [];
-  const incomingTradeCount = (game?.trades || []).filter(
+  const incomingTrades = (game?.trades || []).filter(
     (t) => t.status === "pending" && t.toPlayerId === myPlayerId
-  ).length;
+  );
+  const incomingTradeCount = incomingTrades.length;
+  const alertIncomingTrade =
+    incomingTrades.find((t) => !dismissedTradeIds.includes(t.id)) || null;
+
+  const respondTradeOffer = (tradeId, accept) => {
+    socket.emit("respond-trade", { roomCode: room.code, tradeId, accept }, (res) => {
+      if (!res?.success) {
+        setActionError(res?.message || "Could not respond to trade.");
+      }
+    });
+  };
 
   const hasPassedAuction = Boolean(
     me && auction?.passedPlayers?.includes(me.id)
@@ -585,6 +599,128 @@ export default function Game() {
           onClose={() => setShowManager(false)}
         />
       )}
+
+      {/* FULL TRADE CENTER MODAL */}
+      {showTradeModal && (
+        <div
+          className="property-modal-overlay"
+          onClick={() => setShowTradeModal(false)}
+        >
+          <div
+            className="property-modal manager-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="manager-header">
+              <div>
+                <span className="modal-eyebrow">PLAYER TRADING</span>
+                <h2 style={{ margin: 0 }}>Trade Center</h2>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setShowTradeModal(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="info-scroll">
+              <TradeCenter
+                roomCode={room.code}
+                mapSize={boardConfig.mapSize}
+                players={players}
+                me={me}
+                trades={game?.trades}
+                isModal
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* INCOMING TRADE OFFER NOTIFICATION MODAL */}
+      {alertIncomingTrade &&
+        !showTradeModal &&
+        pendingProperty === null &&
+        !auction && (
+          <div className="property-modal-overlay">
+            <div className="property-modal">
+              <span className="modal-eyebrow">INCOMING TRADE OFFER</span>
+              <Handshake size={38} color="#00d9ff" />
+              <h2>
+                {players.find((p) => p.id === alertIncomingTrade.fromPlayerId)?.name ||
+                  "A player"}{" "}
+                wants to trade!
+              </h2>
+
+              <div className="trade-alert-box">
+                <div>
+                  <strong>You Receive:</strong>{" "}
+                  {alertIncomingTrade.offerCash > 0
+                    ? formatMoney(alertIncomingTrade.offerCash)
+                    : ""}
+                  {alertIncomingTrade.offerCash > 0 &&
+                  alertIncomingTrade.offerProperties.length > 0
+                    ? " + "
+                    : ""}
+                  {alertIncomingTrade.offerProperties.length > 0
+                    ? alertIncomingTrade.offerProperties
+                        .map(
+                          (idx) =>
+                            `${spaces[idx]?.flag ? `${spaces[idx].flag} ` : ""}${spaces[idx]?.name}`
+                        )
+                        .join(", ")
+                    : alertIncomingTrade.offerCash === 0
+                      ? "Nothing"
+                      : ""}
+                </div>
+                <div>
+                  <strong>You Give:</strong>{" "}
+                  {alertIncomingTrade.requestCash > 0
+                    ? formatMoney(alertIncomingTrade.requestCash)
+                    : ""}
+                  {alertIncomingTrade.requestCash > 0 &&
+                  alertIncomingTrade.requestProperties.length > 0
+                    ? " + "
+                    : ""}
+                  {alertIncomingTrade.requestProperties.length > 0
+                    ? alertIncomingTrade.requestProperties
+                        .map(
+                          (idx) =>
+                            `${spaces[idx]?.flag ? `${spaces[idx].flag} ` : ""}${spaces[idx]?.name}`
+                        )
+                        .join(", ")
+                    : alertIncomingTrade.requestCash === 0
+                      ? "Nothing"
+                      : ""}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="buy-property-modal"
+                onClick={() => respondTradeOffer(alertIncomingTrade.id, true)}
+              >
+                Accept Trade
+              </button>
+              <button
+                type="button"
+                className="start-auction-modal"
+                onClick={() => respondTradeOffer(alertIncomingTrade.id, false)}
+              >
+                Decline Trade
+              </button>
+              <button
+                type="button"
+                className="trade-later-btn"
+                onClick={() =>
+                  setDismissedTradeIds((prev) => [...prev, alertIncomingTrade.id])
+                }
+              >
+                View in Trades Tab
+              </button>
+            </div>
+          </div>
+        )}
 
       {/* NAVBAR INFO MODALS */}
       {infoModal === "rules" && (
@@ -1207,6 +1343,7 @@ export default function Game() {
                   players={players}
                   me={me}
                   trades={game?.trades}
+                  onOpenModal={() => setShowTradeModal(true)}
                 />
               )}
             </div>
@@ -1225,7 +1362,12 @@ export default function Game() {
                 <ShoppingCart /> Buy Property
               </button>
 
-              <button onClick={() => setActiveTab("trade")}>
+              <button
+                onClick={() => {
+                  setActiveTab("trade");
+                  setShowTradeModal(true);
+                }}
+              >
                 <ArrowLeftRight /> Trade
               </button>
 

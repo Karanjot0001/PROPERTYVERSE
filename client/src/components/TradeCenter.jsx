@@ -1,9 +1,17 @@
 import { useState } from "react";
-import { Check, Clock, Handshake, Shield, X } from "lucide-react";
+import { Check, Clock, Handshake, Maximize2, Shield, X } from "lucide-react";
 import { formatMoney, getBoardConfig } from "../data/board";
 import { socket } from "../socket";
 
-export default function TradeCenter({ roomCode, mapSize, players, me, trades }) {
+export default function TradeCenter({
+  roomCode,
+  mapSize,
+  players,
+  me,
+  trades,
+  onOpenModal,
+  isModal = false,
+}) {
   const spaces = getBoardConfig(mapSize).spaces;
   const partners = players.filter((p) => p.id !== me?.id && !p.bankrupt);
 
@@ -13,21 +21,32 @@ export default function TradeCenter({ roomCode, mapSize, players, me, trades }) 
   const [offerProps, setOfferProps] = useState([]);
   const [requestProps, setRequestProps] = useState([]);
   const [tradeError, setTradeError] = useState("");
+  const [tradeSuccess, setTradeSuccess] = useState("");
 
-  const activePartnerId =
-    partners.some((p) => p.id === partnerId) ? partnerId : partners[0]?.id || "";
+  const activePartnerId = partners.some((p) => p.id === partnerId)
+    ? partnerId
+    : partners[0]?.id || "";
   const partner = partners.find((p) => p.id === activePartnerId) || null;
 
   const toggleItem = (list, setter, value) => {
     setter(
-      list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
+      list.includes(value)
+        ? list.filter((item) => item !== value)
+        : [...list, value]
     );
+  };
+
+  const formatPropLabel = (idx) => {
+    const sp = spaces[idx];
+    if (!sp) return `#${idx}`;
+    return `${sp.flag ? `${sp.flag} ` : ""}${sp.name}`;
   };
 
   const handlePropose = (event) => {
     event.preventDefault();
     if (!partner || !me) return;
     setTradeError("");
+    setTradeSuccess("");
 
     socket.emit(
       "propose-trade",
@@ -48,12 +67,14 @@ export default function TradeCenter({ roomCode, mapSize, players, me, trades }) 
         setRequestCash(0);
         setOfferProps([]);
         setRequestProps([]);
+        setTradeSuccess(`Trade offer sent to ${partner.name}!`);
       }
     );
   };
 
   const respondTrade = (tradeId, accept) => {
     setTradeError("");
+    setTradeSuccess("");
     socket.emit("respond-trade", { roomCode, tradeId, accept }, (res) => {
       if (!res?.success) {
         setTradeError(res?.message || "Could not respond to trade.");
@@ -63,6 +84,7 @@ export default function TradeCenter({ roomCode, mapSize, players, me, trades }) 
 
   const cancelTrade = (tradeId) => {
     setTradeError("");
+    setTradeSuccess("");
     socket.emit("cancel-trade", { roomCode, tradeId }, (res) => {
       if (!res?.success) {
         setTradeError(res?.message || "Could not cancel trade.");
@@ -74,15 +96,119 @@ export default function TradeCenter({ roomCode, mapSize, players, me, trades }) 
 
   return (
     <div className="trade-content">
-      <div className="trade-heading">
-        <Handshake size={20} />
-        <div>
-          <h3>Trade Center</h3>
-          <p>Propose cash &amp; property deals.</p>
+      <div className="trade-heading-row">
+        <div className="trade-heading">
+          <Handshake size={20} />
+          <div>
+            <h3>Trade Center</h3>
+            <p>Trade cash, countries, or both.</p>
+          </div>
         </div>
+        {!isModal && onOpenModal && (
+          <button
+            type="button"
+            className="mgr-btn mgr-unmortgage"
+            onClick={onOpenModal}
+            title="Open full Trade Center window"
+          >
+            <Maximize2 size={12} /> Expand
+          </button>
+        )}
       </div>
 
       {tradeError && <p className="auction-error">{tradeError}</p>}
+      {tradeSuccess && <p className="trade-success-msg">{tradeSuccess}</p>}
+
+      {/* PENDING OFFERS ALWAYS SHOWN FIRST AT THE TOP */}
+      {pendingTrades.length > 0 ? (
+        <div className="trade-list">
+          {pendingTrades.map((trade) => {
+            const from = players.find((p) => p.id === trade.fromPlayerId);
+            const to = players.find((p) => p.id === trade.toPlayerId);
+            const isIncoming = me?.id === trade.toPlayerId;
+            const isOutgoing = me?.id === trade.fromPlayerId;
+
+            return (
+              <div
+                className={`trade-offer-card ${
+                  isIncoming ? "trade-offer-incoming" : ""
+                }`}
+                key={trade.id}
+              >
+                <div className="trade-offer-title">
+                  <span>
+                    <strong style={{ color: from?.color }}>{from?.name || "Player"}</strong>
+                    {" → "}
+                    <strong style={{ color: to?.color }}>{to?.name || "Player"}</strong>
+                  </span>
+                  {isIncoming && <span className="incoming-pill">FOR YOU</span>}
+                </div>
+
+                <div className="trade-offer-details">
+                  <div>
+                    <strong>{isIncoming ? "You Receive:" : "Offers:"}</strong>{" "}
+                    {trade.offerCash > 0 ? formatMoney(trade.offerCash) : ""}
+                    {trade.offerCash > 0 && trade.offerProperties.length > 0 ? " + " : ""}
+                    {trade.offerProperties.length > 0
+                      ? trade.offerProperties.map(formatPropLabel).join(", ")
+                      : trade.offerCash === 0
+                        ? "Nothing"
+                        : ""}
+                  </div>
+                  <div>
+                    <strong>{isIncoming ? "You Give:" : "Requests:"}</strong>{" "}
+                    {trade.requestCash > 0 ? formatMoney(trade.requestCash) : ""}
+                    {trade.requestCash > 0 && trade.requestProperties.length > 0
+                      ? " + "
+                      : ""}
+                    {trade.requestProperties.length > 0
+                      ? trade.requestProperties.map(formatPropLabel).join(", ")
+                      : trade.requestCash === 0
+                        ? "Nothing"
+                        : ""}
+                  </div>
+                </div>
+
+                {isIncoming && (
+                  <div className="trade-offer-actions">
+                    <button
+                      type="button"
+                      className="mgr-btn mgr-build"
+                      onClick={() => respondTrade(trade.id, true)}
+                    >
+                      <Check size={13} /> Accept Deal
+                    </button>
+                    <button
+                      type="button"
+                      className="mgr-btn mgr-sell"
+                      onClick={() => respondTrade(trade.id, false)}
+                    >
+                      <X size={13} /> Decline
+                    </button>
+                  </div>
+                )}
+
+                {isOutgoing && (
+                  <div className="trade-offer-actions">
+                    <button
+                      type="button"
+                      className="mgr-btn mgr-sell"
+                      onClick={() => cancelTrade(trade.id)}
+                    >
+                      Cancel Offer
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="trade-empty">
+          <Clock size={20} />
+          <strong>No active trade offers</strong>
+        </div>
+      )}
 
       {partners.length > 0 && me && !me.bankrupt && (
         <form className="trade-form" onSubmit={handlePropose}>
@@ -97,7 +223,7 @@ export default function TradeCenter({ roomCode, mapSize, players, me, trades }) 
             >
               {partners.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({formatMoney(p.money)})
+                  {p.name} ({formatMoney(p.money)} · {p.properties?.length || 0} props)
                 </option>
               ))}
             </select>
@@ -126,122 +252,56 @@ export default function TradeCenter({ roomCode, mapSize, players, me, trades }) 
             </label>
           </div>
 
-          {me.properties?.length > 0 && (
-            <div className="trade-prop-box">
-              <span>Your Properties:</span>
+          <div className="trade-prop-box">
+            <span>Offer Your Countries / Properties:</span>
+            {me.properties?.length > 0 ? (
               <div className="trade-prop-chips">
                 {me.properties.map((idx) => (
                   <button
                     type="button"
                     key={idx}
-                    className={`trade-chip ${offerProps.includes(idx) ? "selected" : ""}`}
+                    className={`trade-chip ${
+                      offerProps.includes(idx) ? "selected" : ""
+                    }`}
                     onClick={() => toggleItem(offerProps, setOfferProps, idx)}
                   >
-                    {spaces[idx]?.flag ? `${spaces[idx].flag} ` : ""}
-                    {spaces[idx]?.name}
+                    {formatPropLabel(idx)}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
+            ) : (
+              <small className="trade-none-hint">You own no properties yet.</small>
+            )}
+          </div>
 
-          {partner?.properties?.length > 0 && (
-            <div className="trade-prop-box">
-              <span>{partner.name}&apos;s Properties:</span>
+          <div className="trade-prop-box">
+            <span>Request {partner?.name || "Player"}&apos;s Countries / Properties:</span>
+            {partner?.properties?.length > 0 ? (
               <div className="trade-prop-chips">
                 {partner.properties.map((idx) => (
                   <button
                     type="button"
                     key={idx}
-                    className={`trade-chip ${requestProps.includes(idx) ? "selected" : ""}`}
+                    className={`trade-chip ${
+                      requestProps.includes(idx) ? "selected" : ""
+                    }`}
                     onClick={() => toggleItem(requestProps, setRequestProps, idx)}
                   >
-                    {spaces[idx]?.flag ? `${spaces[idx].flag} ` : ""}
-                    {spaces[idx]?.name}
+                    {formatPropLabel(idx)}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
+            ) : (
+              <small className="trade-none-hint">
+                {partner?.name || "Player"} owns no properties yet.
+              </small>
+            )}
+          </div>
 
           <button type="submit" className="trade-submit-btn">
             Send Trade Offer
           </button>
         </form>
-      )}
-
-      {pendingTrades.length === 0 ? (
-        <div className="trade-empty">
-          <Clock size={22} />
-          <strong>No active trade offers</strong>
-        </div>
-      ) : (
-        <div className="trade-list">
-          {pendingTrades.map((trade) => {
-            const from = players.find((p) => p.id === trade.fromPlayerId);
-            const to = players.find((p) => p.id === trade.toPlayerId);
-            const isIncoming = me?.id === trade.toPlayerId;
-            const isOutgoing = me?.id === trade.fromPlayerId;
-
-            return (
-              <div className="trade-offer-card" key={trade.id}>
-                <div className="trade-offer-title">
-                  <strong>{from?.name || "Player"}</strong> →{" "}
-                  <strong>{to?.name || "Player"}</strong>
-                </div>
-                <div className="trade-offer-details">
-                  <div>
-                    Offers:{" "}
-                    {trade.offerCash > 0 ? formatMoney(trade.offerCash) : "$0"}
-                    {trade.offerProperties.length > 0 &&
-                      ` + ${trade.offerProperties
-                        .map((i) => spaces[i]?.name)
-                        .join(", ")}`}
-                  </div>
-                  <div>
-                    Requests:{" "}
-                    {trade.requestCash > 0 ? formatMoney(trade.requestCash) : "$0"}
-                    {trade.requestProperties.length > 0 &&
-                      ` + ${trade.requestProperties
-                        .map((i) => spaces[i]?.name)
-                        .join(", ")}`}
-                  </div>
-                </div>
-
-                {isIncoming && (
-                  <div className="trade-offer-actions">
-                    <button
-                      type="button"
-                      className="mgr-btn mgr-build"
-                      onClick={() => respondTrade(trade.id, true)}
-                    >
-                      <Check size={13} /> Accept
-                    </button>
-                    <button
-                      type="button"
-                      className="mgr-btn mgr-sell"
-                      onClick={() => respondTrade(trade.id, false)}
-                    >
-                      <X size={13} /> Decline
-                    </button>
-                  </div>
-                )}
-
-                {isOutgoing && (
-                  <div className="trade-offer-actions">
-                    <button
-                      type="button"
-                      className="mgr-btn mgr-sell"
-                      onClick={() => cancelTrade(trade.id)}
-                    >
-                      Cancel Offer
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
       )}
 
       <div className="trade-note">
