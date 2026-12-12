@@ -289,6 +289,7 @@ button {
   background: #151a32;
   font-size: clamp(7px, 0.72vw, 11px);
   line-height: 1.1;
+  cursor: pointer;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
@@ -1682,4 +1683,82 @@ button {
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.sound-toggle-btn {
+  padding: 8px 10px !important;
+}
+
+.jackpot-badge {
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: rgba(255, 200, 61, 0.2);
+  border: 1px solid #ffc83d;
+  color: #ffc83d;
+  font-size: 9px !important;
+  font-weight: 800;
+}
+
+.turn-timer-pill {
+  padding: 2px 7px;
+  border-radius: 12px;
+  background: rgba(0, 217, 255, 0.16);
+  border: 1px solid #00d9ff;
+  color: #00d9ff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.inspector-meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #19182f;
+  font-size: 12px;
+  color: #c7c3e6;
+}
+
+.inspector-meta-row strong {
+  color: #ffc83d;
+}
+
+.inspector-owner-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid #393354;
+  border-radius: 10px;
+  background: #19182f;
+  font-size: 12px;
+}
+
+.rent-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rent-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #19182f;
+  font-size: 12px;
+  color: #d7d3ee;
+}
+
+.rent-row strong {
+  color: #00e69a;
+}
+
+.rent-row-active {
+  border: 1px solid #ffc83d;
+  background: rgba(255, 200, 61, 0.12);
 }

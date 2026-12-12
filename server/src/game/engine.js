@@ -17,6 +17,20 @@ const MAX_PLAYERS = 6;
 const MIN_PLAYERS = 2;
 const MAX_LOGS = 120;
 const MAX_CHAT = 100;
+const VALID_STARTING_MONEY = [1500, 2000, 2500];
+const VALID_TURN_TIMERS = [0, 30, 60, 90];
+
+function normalizeRoomSettings(raw = {}) {
+  const startingMoney = VALID_STARTING_MONEY.includes(Number(raw.startingMoney))
+    ? Number(raw.startingMoney)
+    : STARTING_MONEY;
+  const vacationJackpot =
+    raw.vacationJackpot === undefined ? true : Boolean(raw.vacationJackpot);
+  const turnTimerSeconds = VALID_TURN_TIMERS.includes(Number(raw.turnTimerSeconds))
+    ? Number(raw.turnTimerSeconds)
+    : 0;
+  return { startingMoney, vacationJackpot, turnTimerSeconds };
+}
 
 function createId(prefix = "id") {
   if (typeof crypto.randomUUID === "function") {
@@ -81,6 +95,8 @@ function serializeGame(game) {
     lastCard: game.lastCard ? { ...game.lastCard } : null,
     lastAction: game.lastAction || "",
     turnNumber: Number(game.turnNumber ?? 1),
+    turnEndsAt: game.turnEndsAt ?? null,
+    jackpotPool: Number(game.jackpotPool ?? 0),
     auction: serializeAuction(game.auction),
     propertyStates: game.propertyStates ? { ...game.propertyStates } : {},
     trades: Array.isArray(game.trades) ? game.trades.map((t) => ({ ...t })) : [],
@@ -96,6 +112,7 @@ function serializeRoom(room) {
     code: room.code,
     status: room.status,
     mapSize: normalizeMapSize(room.mapSize),
+    settings: normalizeRoomSettings(room.settings),
     hostId: room.hostId,
     players: room.players.map(serializePlayer),
     game: serializeGame(room.game),
@@ -131,15 +148,24 @@ function createInitialPropertyStates(mapSize = DEFAULT_MAP_SIZE) {
   return states;
 }
 
-function createRoom({ rooms, playerName, playerId, socketId, mapSize = DEFAULT_MAP_SIZE }) {
+function createRoom({
+  rooms,
+  playerName,
+  playerId,
+  socketId,
+  mapSize = DEFAULT_MAP_SIZE,
+  settings = {},
+}) {
   const code = generateRoomCode(rooms);
   const stableId = playerId || createId("player");
+  const normalizedSettings = normalizeRoomSettings(settings);
 
   const room = {
     code,
     hostId: stableId,
     status: "waiting",
     mapSize: normalizeMapSize(mapSize),
+    settings: normalizedSettings,
     createdAt: Date.now(),
     disconnectTimers: new Map(),
     players: [
@@ -151,7 +177,7 @@ function createRoom({ rooms, playerName, playerId, socketId, mapSize = DEFAULT_M
         ready: true,
         isHost: true,
         connected: true,
-        money: STARTING_MONEY,
+        money: normalizedSettings.startingMoney,
         position: 0,
         properties: [],
         inJail: false,
@@ -168,9 +194,11 @@ function createRoom({ rooms, playerName, playerId, socketId, mapSize = DEFAULT_M
 
 function startGameState(room) {
   room.status = "playing";
+  room.settings = normalizeRoomSettings(room.settings);
+  const startCash = room.settings.startingMoney;
 
   room.players.forEach((player) => {
-    player.money = STARTING_MONEY;
+    player.money = startCash;
     player.position = 0;
     player.properties = [];
     player.inJail = false;
@@ -190,6 +218,11 @@ function startGameState(room) {
     lastCard: null,
     lastAction: "Game started! Roll the dice to begin.",
     turnNumber: 1,
+    turnEndsAt:
+      room.settings.turnTimerSeconds > 0
+        ? Date.now() + room.settings.turnTimerSeconds * 1000
+        : null,
+    jackpotPool: 0,
     auction: null,
     propertyStates: createInitialPropertyStates(room.mapSize),
     trades: [],
@@ -705,6 +738,8 @@ function chargePlayer(room, player, amount, creditorId, reason) {
     } else if (creditorId) {
       const creditor = findPlayerById(room, creditorId);
       if (creditor) creditor.money += amount;
+    } else if (room.settings?.vacationJackpot && room.game) {
+      room.game.jackpotPool = Number(room.game.jackpotPool || 0) + amount;
     }
     return { paid: true };
   }
@@ -840,7 +875,18 @@ function resolveLanding(room, player, diceTotal, fromCard = false) {
     if (space.id === "go-to-jail") {
       sendPlayerToJail(room, player, `${player.name} landed on Go To Jail!`);
     } else if (space.id === "vacation") {
-      addLog(room, `${player.name} is relaxing at Vacation.`, "info");
+      if (room.settings?.vacationJackpot && room.game.jackpotPool > 0) {
+        const pot = room.game.jackpotPool;
+        player.money += pot;
+        room.game.jackpotPool = 0;
+        addLog(
+          room,
+          `${player.name} landed on Vacation and won the $${pot} Tax Jackpot!`,
+          "reward"
+        );
+      } else {
+        addLog(room, `${player.name} is relaxing at Vacation.`, "info");
+      }
     } else if (space.id === "jail") {
       addLog(room, `${player.name} is visiting Jail.`, "info");
     }
@@ -968,6 +1014,10 @@ function advanceTurn(room) {
   game.pendingPurchase = null;
   game.pendingDebt = null;
   game.lastCard = null;
+  game.turnEndsAt =
+    room.settings?.turnTimerSeconds > 0
+      ? Date.now() + room.settings.turnTimerSeconds * 1000
+      : null;
 
   const nextPlayer = getCurrentPlayer(room);
   if (nextPlayer) {
@@ -984,6 +1034,7 @@ module.exports = {
   MAX_PLAYERS,
   MIN_PLAYERS,
   PLAYER_COLORS,
+  normalizeRoomSettings,
   createId,
   serializePlayer,
   serializeAuction,

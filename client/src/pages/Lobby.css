@@ -424,7 +424,15 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  padding-top: 8px;
+  padding: 4px 0 10px;
+}
+
+.lobby-picker-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.lobby-picker-2 {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 .lobby-map-chip {

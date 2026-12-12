@@ -25,16 +25,29 @@ import {
   CheckCircle2,
   Handshake,
   Send,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { socket } from "../socket";
 import PropertyManagerModal from "../components/PropertyManagerModal";
 import TradeCenter from "../components/TradeCenter";
+import TileInspectorModal from "../components/TileInspectorModal";
 import {
   LeaderboardModal,
   ProfileModal,
   RulesModal,
   VictoryModal,
 } from "../components/InfoModals";
+import {
+  isSoundMuted,
+  playAuctionTick,
+  playBuild,
+  playCoin,
+  playDiceRoll,
+  playRentPay,
+  playVictory,
+  setSoundMuted,
+} from "../utils/sound";
 import {
   PLAYER_COLORS,
   formatMoney,
@@ -82,9 +95,15 @@ export default function Game() {
   const [dismissedCardAt, setDismissedCardAt] = useState(null);
   const [showManager, setShowManager] = useState(false);
   const [infoModal, setInfoModal] = useState(null);
+  const [inspectedSpace, setInspectedSpace] = useState(null);
+  const [muted, setMuted] = useState(() => isSoundMuted());
+  const [turnTimeLeft, setTurnTimeLeft] = useState(0);
 
   const prevPositionsRef = useRef({});
   const animationTimersRef = useRef({});
+  const prevMoneyRef = useRef(null);
+  const prevWinnerRef = useRef(false);
+  const prevDiceRef = useRef(null);
 
   const players = useMemo(() => room?.players || [], [room?.players]);
   const game = room?.game;
@@ -278,18 +297,72 @@ export default function Game() {
   useEffect(() => {
     if (!auction?.endsAt) return;
 
+    let lastSec = null;
     const updateCountdown = () => {
       const remaining = Math.max(
         0,
         Math.ceil((auction.endsAt - Date.now()) / 1000)
       );
       setAuctionTime(remaining);
+      if (remaining > 0 && remaining <= 3 && remaining !== lastSec) {
+        playAuctionTick();
+      }
+      lastSec = remaining;
     };
 
     updateCountdown();
     const interval = setInterval(updateCountdown, 200);
     return () => clearInterval(interval);
   }, [auction?.endsAt]);
+
+  // Turn timer countdown.
+  useEffect(() => {
+    if (!game?.turnEndsAt) return;
+    const updateTurnTimer = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((game.turnEndsAt - Date.now()) / 1000)
+      );
+      setTurnTimeLeft(remaining);
+    };
+    updateTurnTimer();
+    const interval = setInterval(updateTurnTimer, 250);
+    return () => clearInterval(interval);
+  }, [game?.turnEndsAt]);
+
+  // Sound feedback for balance changes, dice, and game victory.
+  useEffect(() => {
+    if (!me) return;
+    if (prevMoneyRef.current !== null && me.money !== prevMoneyRef.current) {
+      if (me.money > prevMoneyRef.current) playCoin();
+      else playRentPay();
+    }
+    prevMoneyRef.current = me.money;
+  }, [me]);
+
+  useEffect(() => {
+    const diceKey = game?.dice
+      ? `${game.turnNumber}-${game.activePlayerIndex}-${game.dice.die1}-${game.dice.die2}-${game.doublesCount}`
+      : null;
+    if (diceKey && diceKey !== prevDiceRef.current) {
+      playDiceRoll();
+      prevDiceRef.current = diceKey;
+    }
+  }, [game?.dice, game?.turnNumber, game?.activePlayerIndex, game?.doublesCount]);
+
+  useEffect(() => {
+    const hasWinner = Boolean(game?.winner);
+    if (hasWinner && !prevWinnerRef.current) {
+      playVictory();
+    }
+    prevWinnerRef.current = hasWinner;
+  }, [game?.winner]);
+
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    setSoundMuted(next);
+  };
 
   const copyCode = async () => {
     try {
@@ -393,7 +466,9 @@ export default function Game() {
       (response) => {
         if (!response?.success) {
           setActionError(response?.message || "Purchase failed.");
+          return;
         }
+        playBuild();
       }
     );
   };
@@ -538,6 +613,20 @@ export default function Game() {
           isHost={room.hostId === myPlayerId}
           onRematch={handleRematch}
           onLeave={leaveGame}
+        />
+      )}
+
+      {/* TILE INSPECTOR MODAL (click any tile on board) */}
+      {inspectedSpace && (
+        <TileInspectorModal
+          space={inspectedSpace}
+          propertyState={game?.propertyStates?.[inspectedSpace.index]}
+          owner={players.find(
+            (p) => p.id === game?.propertyStates?.[inspectedSpace.index]?.ownerId
+          )}
+          jackpotPool={game?.jackpotPool || 0}
+          vacationJackpotEnabled={Boolean(room.settings?.vacationJackpot)}
+          onClose={() => setInspectedSpace(null)}
         />
       )}
 
@@ -690,6 +779,15 @@ export default function Game() {
         </nav>
 
         <div className="game-room-info">
+          <button
+            type="button"
+            className="room-chip sound-toggle-btn"
+            onClick={toggleMute}
+            title={muted ? "Unmute sound effects" : "Mute sound effects"}
+          >
+            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
+
           <button className="room-chip" onClick={copyCode}>
             <span
               className={`online-dot ${connected ? "" : "offline-dot"}`}
@@ -822,6 +920,8 @@ export default function Game() {
                     hasActivePawn ? "tile-has-active-pawn" : ""
                   }`}
                   key={space.index}
+                  onClick={() => setInspectedSpace(space)}
+                  title={`Click to inspect ${space.name}`}
                   style={{
                     ...space.position,
                     "--tile-color": space.stripColor,
@@ -832,6 +932,13 @@ export default function Game() {
                     <div className="corner-content">
                       <span>{space.icon}</span>
                       <strong>{space.name}</strong>
+                      {space.id === "vacation" &&
+                        room.settings?.vacationJackpot &&
+                        (game?.jackpotPool || 0) > 0 && (
+                          <span className="jackpot-badge">
+                            {formatMoney(game.jackpotPool)}
+                          </span>
+                        )}
                     </div>
                   ) : (
                     <>
@@ -921,6 +1028,9 @@ export default function Game() {
                 <strong>
                   {activePlayer?.name || "Waiting for players"}&apos;s Turn
                 </strong>
+                {game?.turnEndsAt && (
+                  <span className="turn-timer-pill">{turnTimeLeft}s</span>
+                )}
               </div>
 
               <div className="dice-display">

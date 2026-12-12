@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { socket } from "../socket";
-import { VALID_MAP_SIZES } from "../data/board";
+import { VALID_MAP_SIZES, formatMoney } from "../data/board";
 import {
   clearRoomSession,
   getPlayerId,
@@ -217,6 +217,26 @@ export default function Lobby() {
     });
   };
 
+  const updateSettings = (partial) => {
+    if (!isHost) return;
+    setError("");
+    socket.emit(
+      "update-room-settings",
+      { roomCode: room.code, settings: partial },
+      (res) => {
+        if (!res?.success) {
+          setError(res?.message || "Could not update room settings.");
+        }
+      }
+    );
+  };
+
+  const settings = room.settings || {
+    startingMoney: 1500,
+    vacationJackpot: true,
+    turnTimerSeconds: 0,
+  };
+
   return (
     <main className="lobby-page">
       <nav className="lobby-navbar">
@@ -371,6 +391,83 @@ export default function Lobby() {
                       onClick={() => changeMapSize(size)}
                     >
                       {size}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="rule-row">
+                <span>Starting Cash</span>
+                <strong>{formatMoney(settings.startingMoney)}</strong>
+              </div>
+
+              {isHost && (
+                <div className="lobby-map-picker lobby-picker-3">
+                  {[1500, 2000, 2500].map((amount) => (
+                    <button
+                      type="button"
+                      key={amount}
+                      className={`lobby-map-chip ${
+                        settings.startingMoney === amount ? "active" : ""
+                      }`}
+                      onClick={() => updateSettings({ startingMoney: amount })}
+                    >
+                      {formatMoney(amount)}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="rule-row">
+                <span>Vacation Tax Jackpot</span>
+                <strong>{settings.vacationJackpot ? "ON" : "OFF"}</strong>
+              </div>
+
+              {isHost && (
+                <div className="lobby-map-picker lobby-picker-2">
+                  {[
+                    { label: "ON", val: true },
+                    { label: "OFF", val: false },
+                  ].map((opt) => (
+                    <button
+                      type="button"
+                      key={opt.label}
+                      className={`lobby-map-chip ${
+                        settings.vacationJackpot === opt.val ? "active" : ""
+                      }`}
+                      onClick={() =>
+                        updateSettings({ vacationJackpot: opt.val })
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="rule-row">
+                <span>Turn Timer</span>
+                <strong>
+                  {settings.turnTimerSeconds > 0
+                    ? `${settings.turnTimerSeconds}s`
+                    : "Off"}
+                </strong>
+              </div>
+
+              {isHost && (
+                <div className="lobby-map-picker">
+                  {[0, 30, 60, 90].map((secs) => (
+                    <button
+                      type="button"
+                      key={secs}
+                      className={`lobby-map-chip ${
+                        settings.turnTimerSeconds === secs ? "active" : ""
+                      }`}
+                      onClick={() =>
+                        updateSettings({ turnTimerSeconds: secs })
+                      }
+                    >
+                      {secs === 0 ? "Off" : `${secs}s`}
                     </button>
                   ))}
                 </div>

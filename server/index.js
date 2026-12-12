@@ -17,6 +17,7 @@ const {
 const {
   MAX_PLAYERS,
   MIN_PLAYERS,
+  normalizeRoomSettings,
   createId,
   serializeRoom,
   addLog,
@@ -105,6 +106,61 @@ function clearRoomCleanupTimer(room) {
   }
 }
 
+function clearTurnTimer(room) {
+  if (room?.turnTimer) {
+    clearTimeout(room.turnTimer);
+    room.turnTimer = null;
+  }
+}
+
+function startTurnTimer(room) {
+  clearTurnTimer(room);
+  if (!room || room.status !== "playing" || !room.game) return;
+  const seconds = Number(room.settings?.turnTimerSeconds || 0);
+  if (seconds <= 0) {
+    room.game.turnEndsAt = null;
+    return;
+  }
+
+  room.game.turnEndsAt = Date.now() + seconds * 1000;
+  room.turnTimer = setTimeout(() => {
+    const currentRoom = rooms.get(room.code);
+    if (!currentRoom || currentRoom.status !== "playing" || !currentRoom.game) return;
+
+    // Wait until any live auction finishes
+    if (currentRoom.game.auction) {
+      startTurnTimer(currentRoom);
+      emitGameUpdate(currentRoom);
+      return;
+    }
+
+    const active = getCurrentPlayer(currentRoom);
+    if (!active) return;
+
+    if (currentRoom.game.pendingDebt && currentRoom.game.pendingDebt.playerId === active.id) {
+      const bRes = declareBankruptcy(currentRoom, active);
+      addLog(currentRoom, `${active.name}'s turn timed out with unpaid debt.`, "system");
+      if (bRes.gameEnded && bRes.winner) {
+        clearTurnTimer(currentRoom);
+        db.recordCompletedGame(currentRoom, bRes.winner).catch(() => {});
+        db.deleteRoomSnapshot(currentRoom.code).catch(() => {});
+        io.to(currentRoom.code).emit("game-ended", {
+          message: `${bRes.winner.playerName} wins PROPERTYVERSE!`,
+          winner: bRes.winner,
+        });
+        emitGameUpdate(currentRoom);
+        return;
+      }
+    } else {
+      addLog(currentRoom, `${active.name}'s turn timed out.`, "turn");
+      advanceTurn(currentRoom);
+    }
+
+    startTurnTimer(currentRoom);
+    emitGameUpdate(currentRoom);
+  }, seconds * 1000);
+}
+
 function scheduleEmptyRoomCleanup(room) {
   clearRoomCleanupTimer(room);
   const anyConnected = room.players.some((p) => p.connected);
@@ -116,6 +172,7 @@ function scheduleEmptyRoomCleanup(room) {
     const stillDisconnected = current.players.every((p) => !p.connected);
     if (stillDisconnected) {
       clearAuctionTimer(current);
+      clearTurnTimer(current);
       for (const timer of current.disconnectTimers.values()) {
         clearTimeout(timer);
       }
@@ -135,6 +192,7 @@ function removePlayerFromRoom(room, playerId) {
 
   if (room.players.length === 0) {
     clearAuctionTimer(room);
+    clearTurnTimer(room);
     clearRoomCleanupTimer(room);
     rooms.delete(room.code);
     return;
@@ -171,6 +229,7 @@ function removePlayerFromRoom(room, playerId) {
     const activePlayers = room.players.filter((p) => !p.bankrupt);
     if (activePlayers.length < MIN_PLAYERS) {
       clearAuctionTimer(room);
+      clearTurnTimer(room);
       room.status = "waiting";
       room.game = null;
       room.players.forEach((p) => {
@@ -249,6 +308,7 @@ function finishAuction(room) {
 
   room.game.auction = null;
   room.game.pendingPurchase = null;
+  startTurnTimer(room);
   emitGameUpdate(room);
 }
 
@@ -343,7 +403,7 @@ io.on("connection", (socket) => {
   console.log("Socket connected:", socket.id, "playerId:", socket.data.playerId || "none");
 
   // CREATE ROOM
-  socket.on("create-room", ({ playerName, playerId, mapSize } = {}, callback) => {
+  socket.on("create-room", ({ playerName, playerId, mapSize, settings } = {}, callback) => {
     const name = String(playerName || "").trim();
     const stableId =
       (typeof playerId === "string" && playerId.trim()) ||
@@ -364,6 +424,7 @@ io.on("connection", (socket) => {
       playerId: stableId,
       socketId: socket.id,
       mapSize: normalizeMapSize(mapSize),
+      settings,
     });
 
     socket.join(room.code);
@@ -580,6 +641,28 @@ io.on("connection", (socket) => {
     callback?.({ success: true, mapSize: room.mapSize });
   });
 
+  // UPDATE ROOM SETTINGS (host only, waiting lobby)
+  socket.on("update-room-settings", ({ roomCode, settings } = {}, callback) => {
+    const code = String(roomCode || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    const player = resolveAuthorizedPlayer(room, socket);
+
+    if (!room || !player || room.hostId !== player.id) {
+      return callback?.({ success: false, message: "Only the host can update settings." });
+    }
+
+    if (room.status !== "waiting") {
+      return callback?.({ success: false, message: "Cannot change settings after game starts." });
+    }
+
+    room.settings = normalizeRoomSettings({ ...room.settings, ...(settings || {}) });
+    room.players.forEach((p) => {
+      p.money = room.settings.startingMoney;
+    });
+    emitRoomUpdate(room.code);
+    callback?.({ success: true, settings: room.settings });
+  });
+
   // START GAME
   socket.on("start-game", ({ roomCode } = {}, callback) => {
     const code = String(roomCode || "").trim().toUpperCase();
@@ -603,6 +686,7 @@ io.on("connection", (socket) => {
     }
 
     startGameState(room);
+    startTurnTimer(room);
 
     const payload = serializeRoom(room);
     io.to(room.code).emit("game-started", payload);
@@ -641,6 +725,9 @@ io.on("connection", (socket) => {
     }
 
     currentPlayer.money -= JAIL_BAIL;
+    if (room.settings?.vacationJackpot && room.game) {
+      room.game.jackpotPool = Number(room.game.jackpotPool || 0) + JAIL_BAIL;
+    }
     currentPlayer.inJail = false;
     currentPlayer.jailTurns = 0;
 
@@ -1035,6 +1122,7 @@ io.on("connection", (socket) => {
     }
 
     advanceTurn(room);
+    startTurnTimer(room);
     emitGameUpdate(room);
     callback?.({ success: true });
   });
@@ -1309,6 +1397,7 @@ io.on("connection", (socket) => {
     }
 
     if (result.gameEnded && result.winner) {
+      clearTurnTimer(room);
       db.recordCompletedGame(room, result.winner).catch(() => {});
       db.deleteRoomSnapshot(room.code).catch(() => {});
       io.to(room.code).emit("game-ended", {
@@ -1332,7 +1421,9 @@ io.on("connection", (socket) => {
     }
 
     clearAuctionTimer(room);
+    clearTurnTimer(room);
     startGameState(room);
+    startTurnTimer(room);
     const payload = serializeRoom(room);
     io.to(room.code).emit("game-started", payload);
     emitGameUpdate(room);
