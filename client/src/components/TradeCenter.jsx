@@ -95,26 +95,32 @@ export default function TradeCenter({
   const pendingTrades = (trades || []).filter((t) => t.status === "pending");
 
   return (
-    <div className="trade-content">
-      <div className="trade-heading-row">
-        <div className="trade-heading">
-          <Handshake size={20} />
-          <div>
-            <h3>Trade Center</h3>
-            <p>Trade cash, countries, or both.</p>
+    <div className={`trade-content ${isModal ? "trade-modal-content" : ""}`}>
+      {!isModal ? (
+        <div className="trade-heading-row">
+          <div className="trade-heading">
+            <Handshake size={20} />
+            <div>
+              <h3>Trade Center</h3>
+              <p>Trade cash, countries, or both.</p>
+            </div>
           </div>
+          {onOpenModal && (
+            <button
+              type="button"
+              className="mgr-btn mgr-unmortgage"
+              onClick={onOpenModal}
+              title="Open full Trade Center window"
+            >
+              <Maximize2 size={12} /> Expand
+            </button>
+          )}
         </div>
-        {!isModal && onOpenModal && (
-          <button
-            type="button"
-            className="mgr-btn mgr-unmortgage"
-            onClick={onOpenModal}
-            title="Open full Trade Center window"
-          >
-            <Maximize2 size={12} /> Expand
-          </button>
-        )}
-      </div>
+      ) : (
+        <p className="trade-modal-subtitle">
+          Select cash and countries to offer or request.
+        </p>
+      )}
 
       {tradeError && <p className="auction-error">{tradeError}</p>}
       {tradeSuccess && <p className="trade-success-msg">{tradeSuccess}</p>}
