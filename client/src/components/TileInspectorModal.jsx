@@ -1,5 +1,6 @@
 import { Building2, X } from "lucide-react";
 import { formatMoney, getTileColor } from "../data/board";
+import CountryFlag from "./CountryFlag";
 
 export default function TileInspectorModal({
   space,
@@ -24,8 +25,11 @@ export default function TileInspectorModal({
       >
         <div className="manager-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            {space.flag ? (
-              <span style={{ fontSize: 32, lineHeight: 1 }}>{space.flag}</span>
+            {space.countryCode ? (
+              <CountryFlag
+                code={space.countryCode}
+                className="modal-country-flag"
+              />
             ) : (
               <Building2 size={26} color={tileColor} />
             )}

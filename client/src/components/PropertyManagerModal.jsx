@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Building2, Hammer, Landmark, X } from "lucide-react";
 import { formatMoney, getBoardConfig, getTileColor } from "../data/board";
 import { socket } from "../socket";
+import CountryFlag from "./CountryFlag";
 
 export default function PropertyManagerModal({
   roomCode,
@@ -72,7 +73,12 @@ export default function PropertyManagerModal({
                   />
                   <div className="manager-info">
                     <strong>
-                      {space?.flag ? `${space.flag} ` : ""}
+                      {space?.countryCode && (
+                        <CountryFlag
+                          code={space.countryCode}
+                          className="inline-flag"
+                        />
+                      )}
                       {space?.name}
                       {state.mortgaged && (
                         <span className="mortgaged-pill">MORTGAGED</span>

@@ -30,6 +30,7 @@ import { socket } from "../socket";
 import PropertyManagerModal from "../components/PropertyManagerModal";
 import TradeCenter from "../components/TradeCenter";
 import TileInspectorModal from "../components/TileInspectorModal";
+import CountryFlag from "../components/CountryFlag";
 import {
   LeaderboardModal,
   ProfileModal,
@@ -791,8 +792,13 @@ export default function Game() {
         <div className="property-modal-overlay">
           <div className="property-modal">
             <span className="modal-eyebrow">PROPERTY AVAILABLE</span>
-            {spaces[pendingProperty].flag ? (
-              <div className="modal-flag">{spaces[pendingProperty].flag}</div>
+            {spaces[pendingProperty].countryCode ? (
+              <div className="modal-flag">
+                <CountryFlag
+                  code={spaces[pendingProperty].countryCode}
+                  className="modal-country-flag"
+                />
+              </div>
             ) : (
               <Building2 size={42} />
             )}
@@ -1025,9 +1031,12 @@ export default function Game() {
                     </strong>
                     {player.properties.map((propertyIndex) => (
                       <div className="owned-property" key={propertyIndex}>
-                        {spaces[propertyIndex]?.flag
-                          ? `${spaces[propertyIndex].flag} `
-                          : ""}
+                        {spaces[propertyIndex]?.countryCode && (
+                          <CountryFlag
+                            code={spaces[propertyIndex].countryCode}
+                            className="inline-flag"
+                          />
+                        )}{" "}
                         {spaces[propertyIndex]?.name}
                       </div>
                     ))}
@@ -1116,7 +1125,13 @@ export default function Game() {
                       )}
                       {isMortgaged && <span className="tile-mortgaged-tag">M</span>}
                       <span className="tile-icon">
-                        {space.flag ||
+                        {space.countryCode ? (
+                          <CountryFlag
+                            code={space.countryCode}
+                            className="tile-flag-svg"
+                            title={space.name}
+                          />
+                        ) : (
                           space.icon ||
                           (space.type === "airport"
                             ? "✈"
@@ -1124,7 +1139,8 @@ export default function Game() {
                               ? "⚡"
                               : space.type === "tax"
                                 ? "▤"
-                                : "●")}
+                                : "●")
+                        )}
                       </span>
                       <strong>{space.name}</strong>
                       {(space.price || space.taxAmount) && (

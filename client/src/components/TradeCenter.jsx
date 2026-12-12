@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Clock, Handshake, Maximize2, Shield, X } from "lucide-react";
 import { formatMoney, getBoardConfig } from "../data/board";
 import { socket } from "../socket";
+import CountryFlag from "./CountryFlag";
 
 export default function TradeCenter({
   roomCode,
@@ -36,10 +37,17 @@ export default function TradeCenter({
     );
   };
 
-  const formatPropLabel = (idx) => {
+  const renderPropChipContent = (idx) => {
     const sp = spaces[idx];
     if (!sp) return `#${idx}`;
-    return `${sp.flag ? `${sp.flag} ` : ""}${sp.name}`;
+    return (
+      <>
+        {sp.countryCode && (
+          <CountryFlag code={sp.countryCode} className="inline-flag" />
+        )}{" "}
+        {sp.name}
+      </>
+    );
   };
 
   const handlePropose = (event) => {
@@ -156,7 +164,9 @@ export default function TradeCenter({
                     {trade.offerCash > 0 ? formatMoney(trade.offerCash) : ""}
                     {trade.offerCash > 0 && trade.offerProperties.length > 0 ? " + " : ""}
                     {trade.offerProperties.length > 0
-                      ? trade.offerProperties.map(formatPropLabel).join(", ")
+                      ? trade.offerProperties
+                          .map((idx) => spaces[idx]?.name || `#${idx}`)
+                          .join(", ")
                       : trade.offerCash === 0
                         ? "Nothing"
                         : ""}
@@ -168,7 +178,9 @@ export default function TradeCenter({
                       ? " + "
                       : ""}
                     {trade.requestProperties.length > 0
-                      ? trade.requestProperties.map(formatPropLabel).join(", ")
+                      ? trade.requestProperties
+                          .map((idx) => spaces[idx]?.name || `#${idx}`)
+                          .join(", ")
                       : trade.requestCash === 0
                         ? "Nothing"
                         : ""}
@@ -271,7 +283,7 @@ export default function TradeCenter({
                     }`}
                     onClick={() => toggleItem(offerProps, setOfferProps, idx)}
                   >
-                    {formatPropLabel(idx)}
+                    {renderPropChipContent(idx)}
                   </button>
                 ))}
               </div>
@@ -293,7 +305,7 @@ export default function TradeCenter({
                     }`}
                     onClick={() => toggleItem(requestProps, setRequestProps, idx)}
                   >
-                    {formatPropLabel(idx)}
+                    {renderPropChipContent(idx)}
                   </button>
                 ))}
               </div>

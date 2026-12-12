@@ -289,48 +289,74 @@ button {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 4px 2px 2px;
+  padding: 2px 1px;
   text-align: center;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.36);
   background: #151a32;
-  font-size: clamp(7px, 0.72vw, 11px);
-  line-height: 1.1;
+  font-size: clamp(6.5px, 0.64vw, 10.5px);
+  line-height: 1.08;
   cursor: pointer;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .board-size-50 .board-tile {
-  font-size: clamp(6px, 0.56vw, 9.5px);
-  padding: 3px 1px 1px;
+  font-size: clamp(5.5px, 0.52vw, 9px);
+  padding: 2px 1px;
 }
 
 .board-size-50 .tile-icon {
-  font-size: clamp(10px, 1.1vw, 16px);
+  font-size: clamp(9px, 1vw, 14px);
+}
+
+.board-size-50 .tile-flag-svg {
+  width: clamp(12px, 1.05vw, 16px);
 }
 
 .board-size-20 .board-tile {
-  font-size: clamp(9px, 0.95vw, 14px);
+  font-size: clamp(9px, 0.9vw, 13.5px);
 }
 
 .board-size-20 .tile-icon {
-  font-size: clamp(16px, 2vw, 28px);
+  font-size: clamp(15px, 1.8vw, 26px);
+}
+
+.board-size-20 .tile-flag-svg {
+  width: clamp(20px, 2vw, 30px);
 }
 
 .tile-group-dot {
   position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 7px;
-  height: 7px;
+  top: 3px;
+  left: 3px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--tile-color);
   border: 1px solid rgba(255, 255, 255, 0.45);
 }
 
 .tile-icon {
-  font-size: clamp(12px, 1.35vw, 20px);
-  line-height: 1.05;
+  font-size: clamp(10px, 1.1vw, 16px);
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tile-flag-svg {
+  width: clamp(14px, 1.4vw, 21px);
+  height: auto;
+}
+
+.inline-flag {
+  width: 15px;
+  height: auto;
+}
+
+.modal-country-flag {
+  width: 38px;
+  height: auto;
 }
 
 .board-tile strong {
@@ -373,15 +399,19 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
+  max-width: 100%;
+  padding: 1px;
 }
 
 .corner-content span {
-  font-size: clamp(17px, 2vw, 30px);
+  font-size: clamp(13px, 1.6vw, 24px);
+  line-height: 1;
 }
 
 .corner-content strong {
-  font-size: clamp(8px, 0.9vw, 13px);
+  font-size: clamp(6.5px, 0.72vw, 11px);
+  line-height: 1.05;
 }
 
 .tile-pawns {
