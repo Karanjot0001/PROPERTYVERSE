@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Check, Clock, Handshake, Maximize2, Shield, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Check,
+  Clock,
+  Handshake,
+  Maximize2,
+  Shield,
+  X,
+} from "lucide-react";
 import { formatMoney, getBoardConfig } from "../data/board";
 import { socket } from "../socket";
 import CountryFlag from "./CountryFlag";
@@ -11,22 +19,39 @@ export default function TradeCenter({
   me,
   trades,
   onOpenModal,
+  onCounterInModal,
+  initialCounterTrade = null,
   isModal = false,
 }) {
   const spaces = getBoardConfig(mapSize).spaces;
   const partners = players.filter((p) => p.id !== me?.id && !p.bankrupt);
 
-  const [partnerId, setPartnerId] = useState("");
-  const [offerCash, setOfferCash] = useState(0);
-  const [requestCash, setRequestCash] = useState(0);
-  const [offerProps, setOfferProps] = useState([]);
-  const [requestProps, setRequestProps] = useState([]);
+  const [counteringTrade, setCounteringTrade] = useState(
+    () => initialCounterTrade
+  );
+  const [partnerId, setPartnerId] = useState(
+    () => initialCounterTrade?.fromPlayerId || ""
+  );
+  const [offerCash, setOfferCash] = useState(
+    () => initialCounterTrade?.requestCash ?? 0
+  );
+  const [requestCash, setRequestCash] = useState(
+    () => initialCounterTrade?.offerCash ?? 0
+  );
+  const [offerProps, setOfferProps] = useState(
+    () => initialCounterTrade?.requestProperties || []
+  );
+  const [requestProps, setRequestProps] = useState(
+    () => initialCounterTrade?.offerProperties || []
+  );
   const [tradeError, setTradeError] = useState("");
   const [tradeSuccess, setTradeSuccess] = useState("");
 
-  const activePartnerId = partners.some((p) => p.id === partnerId)
-    ? partnerId
-    : partners[0]?.id || "";
+  const activePartnerId = counteringTrade
+    ? counteringTrade.fromPlayerId
+    : partners.some((p) => p.id === partnerId)
+      ? partnerId
+      : partners[0]?.id || "";
   const partner = partners.find((p) => p.id === activePartnerId) || null;
 
   const toggleItem = (list, setter, value) => {
@@ -50,34 +75,71 @@ export default function TradeCenter({
     );
   };
 
-  const handlePropose = (event) => {
+  const startCounterOffer = (trade) => {
+    if (!isModal && onCounterInModal) {
+      onCounterInModal(trade);
+      return;
+    }
+    setTradeError("");
+    setTradeSuccess("");
+    setCounteringTrade(trade);
+    setPartnerId(trade.fromPlayerId);
+    setOfferCash(trade.requestCash ?? 0);
+    setRequestCash(trade.offerCash ?? 0);
+    setOfferProps([...(trade.requestProperties || [])]);
+    setRequestProps([...(trade.offerProperties || [])]);
+  };
+
+  const cancelCounterMode = () => {
+    setCounteringTrade(null);
+    setOfferCash(0);
+    setRequestCash(0);
+    setOfferProps([]);
+    setRequestProps([]);
+  };
+
+  const handleSubmit = (event) => {
     event.preventDefault();
     if (!partner || !me) return;
     setTradeError("");
     setTradeSuccess("");
 
-    socket.emit(
-      "propose-trade",
-      {
-        roomCode,
-        toPlayerId: partner.id,
-        offerCash: Number(offerCash || 0),
-        offerProperties: offerProps,
-        requestCash: Number(requestCash || 0),
-        requestProperties: requestProps,
-      },
-      (res) => {
-        if (!res?.success) {
-          setTradeError(res?.message || "Could not send trade offer.");
-          return;
+    const isCounter = Boolean(counteringTrade);
+    const eventName = isCounter ? "counter-trade" : "propose-trade";
+    const payload = isCounter
+      ? {
+          roomCode,
+          tradeId: counteringTrade.id,
+          offerCash: Number(offerCash || 0),
+          offerProperties: offerProps,
+          requestCash: Number(requestCash || 0),
+          requestProperties: requestProps,
         }
-        setOfferCash(0);
-        setRequestCash(0);
-        setOfferProps([]);
-        setRequestProps([]);
-        setTradeSuccess(`Trade offer sent to ${partner.name}!`);
+      : {
+          roomCode,
+          toPlayerId: partner.id,
+          offerCash: Number(offerCash || 0),
+          offerProperties: offerProps,
+          requestCash: Number(requestCash || 0),
+          requestProperties: requestProps,
+        };
+
+    socket.emit(eventName, payload, (res) => {
+      if (!res?.success) {
+        setTradeError(res?.message || "Could not send trade offer.");
+        return;
       }
-    );
+      setCounteringTrade(null);
+      setOfferCash(0);
+      setRequestCash(0);
+      setOfferProps([]);
+      setRequestProps([]);
+      setTradeSuccess(
+        isCounter
+          ? `Counter-offer sent to ${partner.name}!`
+          : `Trade offer sent to ${partner.name}!`
+      );
+    });
   };
 
   const respondTrade = (tradeId, accept) => {
@@ -110,7 +172,7 @@ export default function TradeCenter({
             <Handshake size={20} />
             <div>
               <h3>Trade Center</h3>
-              <p>Trade cash, countries, or both.</p>
+              <p>Trade cash, countries, or negotiate.</p>
             </div>
           </div>
           {onOpenModal && (
@@ -126,7 +188,9 @@ export default function TradeCenter({
         </div>
       ) : (
         <p className="trade-modal-subtitle">
-          Select cash and countries to offer or request.
+          {counteringTrade
+            ? `Negotiating counter-offer with ${partner?.name || "player"} — adjust cash or countries below.`
+            : "Select cash and countries to offer, request, or negotiate."}
         </p>
       )}
 
@@ -151,18 +215,31 @@ export default function TradeCenter({
               >
                 <div className="trade-offer-title">
                   <span>
-                    <strong style={{ color: from?.color }}>{from?.name || "Player"}</strong>
+                    <strong style={{ color: from?.color }}>
+                      {from?.name || "Player"}
+                    </strong>
                     {" → "}
-                    <strong style={{ color: to?.color }}>{to?.name || "Player"}</strong>
+                    <strong style={{ color: to?.color }}>
+                      {to?.name || "Player"}
+                    </strong>
                   </span>
-                  {isIncoming && <span className="incoming-pill">FOR YOU</span>}
+                  <span style={{ display: "flex", gap: 4 }}>
+                    {(trade.negotiationRound || 1) > 1 && (
+                      <span className="round-pill">
+                        R{trade.negotiationRound}
+                      </span>
+                    )}
+                    {isIncoming && <span className="incoming-pill">FOR YOU</span>}
+                  </span>
                 </div>
 
                 <div className="trade-offer-details">
                   <div>
                     <strong>{isIncoming ? "You Receive:" : "Offers:"}</strong>{" "}
                     {trade.offerCash > 0 ? formatMoney(trade.offerCash) : ""}
-                    {trade.offerCash > 0 && trade.offerProperties.length > 0 ? " + " : ""}
+                    {trade.offerCash > 0 && trade.offerProperties.length > 0
+                      ? " + "
+                      : ""}
                     {trade.offerProperties.length > 0
                       ? trade.offerProperties
                           .map((idx) => spaces[idx]?.name || `#${idx}`)
@@ -194,7 +271,14 @@ export default function TradeCenter({
                       className="mgr-btn mgr-build"
                       onClick={() => respondTrade(trade.id, true)}
                     >
-                      <Check size={13} /> Accept Deal
+                      <Check size={13} /> Accept
+                    </button>
+                    <button
+                      type="button"
+                      className="mgr-btn mgr-unmortgage"
+                      onClick={() => startCounterOffer(trade)}
+                    >
+                      <ArrowLeftRight size={13} /> Negotiate
                     </button>
                     <button
                       type="button"
@@ -229,11 +313,28 @@ export default function TradeCenter({
       )}
 
       {partners.length > 0 && me && !me.bankrupt && (
-        <form className="trade-form" onSubmit={handlePropose}>
+        <form
+          className={`trade-form ${counteringTrade ? "trade-form-counter" : ""}`}
+          onSubmit={handleSubmit}
+        >
+          {counteringTrade && (
+            <div className="counter-banner">
+              <strong>Counter-Offer Mode (Round {(counteringTrade.negotiationRound || 1) + 1})</strong>
+              <button
+                type="button"
+                className="counter-cancel-link"
+                onClick={cancelCounterMode}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+
           <label className="trade-label">
             Trade With
             <select
               value={activePartnerId}
+              disabled={Boolean(counteringTrade)}
               onChange={(e) => {
                 setPartnerId(e.target.value);
                 setRequestProps([]);
@@ -241,7 +342,8 @@ export default function TradeCenter({
             >
               {partners.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({formatMoney(p.money)} · {p.properties?.length || 0} props)
+                  {p.name} ({formatMoney(p.money)} ·{" "}
+                  {p.properties?.length || 0} props)
                 </option>
               ))}
             </select>
@@ -288,12 +390,16 @@ export default function TradeCenter({
                 ))}
               </div>
             ) : (
-              <small className="trade-none-hint">You own no properties yet.</small>
+              <small className="trade-none-hint">
+                You own no properties yet.
+              </small>
             )}
           </div>
 
           <div className="trade-prop-box">
-            <span>Request {partner?.name || "Player"}&apos;s Countries / Properties:</span>
+            <span>
+              Request {partner?.name || "Player"}&apos;s Countries / Properties:
+            </span>
             {partner?.properties?.length > 0 ? (
               <div className="trade-prop-chips">
                 {partner.properties.map((idx) => (
@@ -303,7 +409,9 @@ export default function TradeCenter({
                     className={`trade-chip ${
                       requestProps.includes(idx) ? "selected" : ""
                     }`}
-                    onClick={() => toggleItem(requestProps, setRequestProps, idx)}
+                    onClick={() =>
+                      toggleItem(requestProps, setRequestProps, idx)
+                    }
                   >
                     {renderPropChipContent(idx)}
                   </button>
@@ -317,7 +425,7 @@ export default function TradeCenter({
           </div>
 
           <button type="submit" className="trade-submit-btn">
-            Send Trade Offer
+            {counteringTrade ? "Send Counter-Offer" : "Send Trade Offer"}
           </button>
         </form>
       )}

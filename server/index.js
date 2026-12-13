@@ -1314,6 +1314,77 @@ io.on("connection", (socket) => {
     callback?.({ success: true, status: "accepted" });
   });
 
+  // NEGOTIATE / COUNTER-OFFER TRADE
+  socket.on("counter-trade", (payload = {}, callback) => {
+    const code = String(payload.roomCode || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room || room.status !== "playing" || !room.game) {
+      return callback?.({ success: false, message: "Game is not running." });
+    }
+
+    const player = resolveAuthorizedPlayer(room, socket);
+    if (!player || player.bankrupt) {
+      return callback?.({ success: false, message: "Player not found." });
+    }
+
+    const oldTrade = room.game.trades.find((t) => t.id === payload.tradeId);
+    if (!oldTrade || oldTrade.status !== "pending") {
+      return callback?.({
+        success: false,
+        message: "This trade offer is no longer pending.",
+      });
+    }
+
+    if (oldTrade.toPlayerId !== player.id) {
+      return callback?.({
+        success: false,
+        message: "Only the recipient can send a counter-offer.",
+      });
+    }
+
+    const offerCash = Math.max(0, Math.floor(Number(payload.offerCash || 0)));
+    const requestCash = Math.max(0, Math.floor(Number(payload.requestCash || 0)));
+    const offerProperties = Array.isArray(payload.offerProperties)
+      ? [...new Set(payload.offerProperties.map(Number).filter(Number.isInteger))]
+      : [];
+    const requestProperties = Array.isArray(payload.requestProperties)
+      ? [...new Set(payload.requestProperties.map(Number).filter(Number.isInteger))]
+      : [];
+
+    const counterTrade = {
+      id: createId("trade"),
+      fromPlayerId: player.id,
+      toPlayerId: oldTrade.fromPlayerId,
+      offerCash,
+      offerProperties,
+      requestCash,
+      requestProperties,
+      status: "pending",
+      parentTradeId: oldTrade.id,
+      negotiationRound: Number(oldTrade.negotiationRound || 1) + 1,
+      createdAt: Date.now(),
+    };
+
+    const validation = validateTradeOffer(room, counterTrade);
+    if (validation.error) {
+      return callback?.({ success: false, message: validation.error });
+    }
+
+    oldTrade.status = "countered";
+    room.game.trades.unshift(counterTrade);
+    if (room.game.trades.length > 25) {
+      room.game.trades = room.game.trades.slice(0, 25);
+    }
+
+    addLog(
+      room,
+      `${validation.fromPlayer.name} sent a counter-offer (Round ${counterTrade.negotiationRound}) to ${validation.toPlayer.name}.`,
+      "trade"
+    );
+    emitGameUpdate(room);
+    callback?.({ success: true, trade: counterTrade });
+  });
+
   // CANCEL TRADE
   socket.on("cancel-trade", ({ roomCode, tradeId } = {}, callback) => {
     const code = String(roomCode || "").trim().toUpperCase();

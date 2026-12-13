@@ -94,6 +94,7 @@ export default function Game() {
   const [dismissedCardAt, setDismissedCardAt] = useState(null);
   const [showManager, setShowManager] = useState(false);
   const [showTradeModal, setShowTradeModal] = useState(false);
+  const [counterTradeTarget, setCounterTradeTarget] = useState(null);
   const [dismissedTradeIds, setDismissedTradeIds] = useState([]);
   const [infoModal, setInfoModal] = useState(null);
   const [inspectedSpace, setInspectedSpace] = useState(null);
@@ -602,7 +603,10 @@ export default function Game() {
       {showTradeModal && (
         <div
           className="property-modal-overlay"
-          onClick={() => setShowTradeModal(false)}
+          onClick={() => {
+            setShowTradeModal(false);
+            setCounterTradeTarget(null);
+          }}
         >
           <div
             className="property-modal manager-modal"
@@ -616,18 +620,23 @@ export default function Game() {
               <button
                 type="button"
                 className="modal-close-btn"
-                onClick={() => setShowTradeModal(false)}
+                onClick={() => {
+                  setShowTradeModal(false);
+                  setCounterTradeTarget(null);
+                }}
               >
                 <X size={18} />
               </button>
             </div>
             <div className="info-scroll">
               <TradeCenter
+                key={counterTradeTarget?.id || "default-trade"}
                 roomCode={room.code}
                 mapSize={boardConfig.mapSize}
                 players={players}
                 me={me}
                 trades={game?.trades}
+                initialCounterTrade={counterTradeTarget}
                 isModal
               />
             </div>
@@ -642,12 +651,19 @@ export default function Game() {
         !auction && (
           <div className="property-modal-overlay">
             <div className="property-modal">
-              <span className="modal-eyebrow">INCOMING TRADE OFFER</span>
+              <span className="modal-eyebrow">
+                INCOMING TRADE OFFER
+                {(alertIncomingTrade.negotiationRound || 1) > 1
+                  ? ` · ROUND ${alertIncomingTrade.negotiationRound}`
+                  : ""}
+              </span>
               <Handshake size={38} color="#00d9ff" />
               <h2>
                 {players.find((p) => p.id === alertIncomingTrade.fromPlayerId)?.name ||
                   "A player"}{" "}
-                wants to trade!
+                {(alertIncomingTrade.negotiationRound || 1) > 1
+                  ? "sent a counter-offer!"
+                  : "wants to trade!"}
               </h2>
 
               <div className="trade-alert-box">
@@ -662,10 +678,7 @@ export default function Game() {
                     : ""}
                   {alertIncomingTrade.offerProperties.length > 0
                     ? alertIncomingTrade.offerProperties
-                        .map(
-                          (idx) =>
-                            `${spaces[idx]?.flag ? `${spaces[idx].flag} ` : ""}${spaces[idx]?.name}`
-                        )
+                        .map((idx) => spaces[idx]?.name || `#${idx}`)
                         .join(", ")
                     : alertIncomingTrade.offerCash === 0
                       ? "Nothing"
@@ -682,10 +695,7 @@ export default function Game() {
                     : ""}
                   {alertIncomingTrade.requestProperties.length > 0
                     ? alertIncomingTrade.requestProperties
-                        .map(
-                          (idx) =>
-                            `${spaces[idx]?.flag ? `${spaces[idx].flag} ` : ""}${spaces[idx]?.name}`
-                        )
+                        .map((idx) => spaces[idx]?.name || `#${idx}`)
                         .join(", ")
                     : alertIncomingTrade.requestCash === 0
                       ? "Nothing"
@@ -699,6 +709,16 @@ export default function Game() {
                 onClick={() => respondTradeOffer(alertIncomingTrade.id, true)}
               >
                 Accept Trade
+              </button>
+              <button
+                type="button"
+                className="negotiate-trade-modal"
+                onClick={() => {
+                  setCounterTradeTarget(alertIncomingTrade);
+                  setShowTradeModal(true);
+                }}
+              >
+                <ArrowLeftRight size={16} /> Negotiate / Counter-Offer
               </button>
               <button
                 type="button"
@@ -1378,7 +1398,14 @@ export default function Game() {
                   players={players}
                   me={me}
                   trades={game?.trades}
-                  onOpenModal={() => setShowTradeModal(true)}
+                  onOpenModal={() => {
+                    setCounterTradeTarget(null);
+                    setShowTradeModal(true);
+                  }}
+                  onCounterInModal={(trade) => {
+                    setCounterTradeTarget(trade);
+                    setShowTradeModal(true);
+                  }}
                 />
               )}
             </div>
