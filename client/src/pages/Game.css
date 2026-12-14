@@ -158,7 +158,18 @@ button {
   border-left: 4px solid var(--player-color);
   border-radius: 12px;
   background: #191a32;
+  cursor: pointer;
   transition: 0.2s;
+}
+
+.game-player-card:hover {
+  border-color: var(--player-color);
+}
+
+.player-highlighted {
+  border-color: var(--player-color, #00d9ff) !important;
+  background: rgba(0, 217, 255, 0.12) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--player-color, #00d9ff) 55%, transparent) !important;
 }
 
 .game-player-card.active-player {
@@ -388,6 +399,20 @@ button {
   box-shadow:
     inset 0 0 10px color-mix(in srgb, var(--owner-color) 32%, transparent),
     0 0 10px color-mix(in srgb, var(--owner-color) 58%, transparent);
+}
+
+.tile-focus-owned {
+  border: 2px solid var(--owner-color) !important;
+  box-shadow:
+    inset 0 0 16px color-mix(in srgb, var(--owner-color) 55%, transparent),
+    0 0 18px var(--owner-color) !important;
+  transform: scale(1.03);
+  z-index: 15;
+}
+
+.tile-dimmed {
+  opacity: 0.34;
+  filter: saturate(0.45);
 }
 
 .tile-has-active-pawn {

@@ -46,6 +46,7 @@ import {
   playRentPay,
   playVictory,
   setSoundMuted,
+  unlockAudio,
 } from "../utils/sound";
 import {
   PLAYER_COLORS,
@@ -98,6 +99,7 @@ export default function Game() {
   const [dismissedTradeIds, setDismissedTradeIds] = useState([]);
   const [infoModal, setInfoModal] = useState(null);
   const [inspectedSpace, setInspectedSpace] = useState(null);
+  const [highlightedPlayerId, setHighlightedPlayerId] = useState(null);
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [turnTimeLeft, setTurnTimeLeft] = useState(0);
 
@@ -364,6 +366,14 @@ export default function Game() {
     const next = !muted;
     setMuted(next);
     setSoundMuted(next);
+    if (!next) {
+      unlockAudio();
+      playCoin();
+    }
+  };
+
+  const toggleHighlightPlayer = (playerId) => {
+    setHighlightedPlayerId((curr) => (curr === playerId ? null : playerId));
   };
 
   const copyCode = async () => {
@@ -384,6 +394,7 @@ export default function Game() {
 
   const rollDice = () => {
     if (!canRollNow) return;
+    unlockAudio();
 
     if (!socket.connected) {
       setActionError("Reconnecting to game server...");
@@ -461,6 +472,7 @@ export default function Game() {
 
   const buyProperty = () => {
     if (pendingProperty === null) return;
+    unlockAudio();
     setActionError("");
     socket.emit(
       "buy-property",
@@ -1001,13 +1013,20 @@ export default function Game() {
                 const totalWorth = player.bankrupt
                   ? 0
                   : Number(player.money ?? 0) + propertyWorth;
+                const isHighlighted = highlightedPlayerId === player.id;
 
                 return (
                   <div
                     className={`game-player-card ${
                       index === game?.activePlayerIndex ? "active-player" : ""
-                    }`}
+                    } ${isHighlighted ? "player-highlighted" : ""}`}
                     key={player.id}
+                    onClick={() => toggleHighlightPlayer(player.id)}
+                    title={
+                      isHighlighted
+                        ? "Click again to clear property highlight"
+                        : `Click to highlight ${player.name}'s properties`
+                    }
                     style={{
                       "--player-color": player.color || PLAYER_COLORS[index % 6],
                     }}
@@ -1056,12 +1075,25 @@ export default function Game() {
 
           <section className="game-panel property-overview">
             <h2>Property Overview</h2>
-            <p>Properties owned by players</p>
+            <p>
+              {highlightedPlayerId
+                ? "Click the highlighted player again to reset"
+                : "Click a player to highlight their properties"}
+            </p>
 
             {players.some((player) => player.properties?.length) ? (
               players.map((player) =>
                 player.properties?.length ? (
-                  <div className="owned-property-group" key={player.id}>
+                  <div
+                    className={`owned-property-group ${
+                      highlightedPlayerId === player.id
+                        ? "player-highlighted"
+                        : ""
+                    }`}
+                    key={player.id}
+                    onClick={() => toggleHighlightPlayer(player.id)}
+                    style={{ cursor: "pointer" }}
+                  >
                     <strong style={{ color: player.color }}>
                       {player.name}
                     </strong>
@@ -1112,12 +1144,19 @@ export default function Game() {
                 );
               });
 
+              const isFocusActive = Boolean(highlightedPlayerId);
+              const isFocusOwned =
+                isFocusActive && owner?.id === highlightedPlayerId;
+              const isDimmed = isFocusActive && !isFocusOwned;
+
               return (
                 <div
                   className={`board-tile tile-${space.type} ${
                     owner ? "tile-owned" : ""
                   } ${isMortgaged ? "tile-mortgaged" : ""} ${
                     hasActivePawn ? "tile-has-active-pawn" : ""
+                  } ${isFocusOwned ? "tile-focus-owned" : ""} ${
+                    isDimmed ? "tile-dimmed" : ""
                   }`}
                   key={space.index}
                   onClick={() => setInspectedSpace(space)}
