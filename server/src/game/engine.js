@@ -73,6 +73,7 @@ function serializeAuction(auction) {
   return {
     propertyIndex: auction.propertyIndex,
     propertyName: auction.propertyName,
+    originalPrice: auction.originalPrice,
     startingPrice: auction.startingPrice,
     currentBid: auction.currentBid,
     highestBidderId: auction.highestBidderId,

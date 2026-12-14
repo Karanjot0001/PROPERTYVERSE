@@ -851,7 +851,23 @@ export default function Game() {
         <div className="property-modal-overlay">
           <div className="property-modal auction-modal">
             <span className="modal-eyebrow">LIVE PROPERTY AUCTION</span>
+            {spaces[auction.propertyIndex]?.countryCode && (
+              <div className="modal-flag">
+                <CountryFlag
+                  code={spaces[auction.propertyIndex].countryCode}
+                  className="modal-country-flag"
+                />
+              </div>
+            )}
             <h2>{auction.propertyName}</h2>
+            <div className="auction-original-price">
+              Original Price:{" "}
+              <strong>
+                {formatMoney(
+                  auction.originalPrice ?? spaces[auction.propertyIndex]?.price
+                )}
+              </strong>
+            </div>
 
             <p>
               {auction.highestBidderId ? "Current highest bid" : "Starting price"}

@@ -969,6 +969,7 @@ io.on("connection", (socket) => {
     room.game.auction = {
       propertyIndex: index,
       propertyName: property.name,
+      originalPrice: property.price,
       startingPrice: Math.max(10, Math.floor(property.price / 2)),
       currentBid: Math.max(10, Math.floor(property.price / 2)),
       highestBidderId: null,

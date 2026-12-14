@@ -1963,3 +1963,18 @@ button {
   font-size: 9px;
   font-weight: 800;
 }
+
+.auction-original-price {
+  display: inline-block;
+  margin: 2px 0 8px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 200, 61, 0.35);
+  border-radius: 20px;
+  background: rgba(255, 200, 61, 0.1);
+  color: #e8e5ff;
+  font-size: 12px;
+}
+
+.auction-original-price strong {
+  color: #ffc83d;
+}
