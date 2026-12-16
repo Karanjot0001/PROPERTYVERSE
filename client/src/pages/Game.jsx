@@ -26,7 +26,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { socket } from "../socket";
+import { getServerUrl, socket } from "../socket";
 import PropertyManagerModal from "../components/PropertyManagerModal";
 import TradeCenter from "../components/TradeCenter";
 import TileInspectorModal from "../components/TileInspectorModal";
@@ -225,13 +225,16 @@ export default function Game() {
         (response) => {
           setRejoining(false);
           if (!response?.success || !response.room) {
-            clearRoomSession();
+            if (response?.message === "Room no longer exists.") {
+              clearRoomSession();
+            }
             setActionError(
               response?.message || "Could not restore your game session."
             );
             return;
           }
           setRoom(response.room);
+          setActionError("");
           saveRoomSession({ roomCode: response.room.code });
         }
       );
@@ -244,6 +247,15 @@ export default function Game() {
 
     const handleDisconnect = () => {
       setConnected(false);
+    };
+
+    const handleVisibilityOrOnline = () => {
+      if (document.visibilityState === "hidden") return;
+      if (socket.connected) {
+        attemptRejoin();
+      } else {
+        socket.connect();
+      }
     };
 
     const handleRoomUpdate = (updatedRoom) => {
@@ -280,6 +292,13 @@ export default function Game() {
     socket.on("game-updated", handleGameUpdate);
     socket.on("game-started", handleGameStarted);
     socket.on("game-ended", handleGameEnded);
+    window.addEventListener("online", handleVisibilityOrOnline);
+    document.addEventListener("visibilitychange", handleVisibilityOrOnline);
+
+    // Keep Render server awake while a match is open
+    const keepAliveTimer = setInterval(() => {
+      fetch(`${getServerUrl()}/health`).catch(() => {});
+    }, 3 * 60 * 1000);
 
     if (socket.connected) {
       attemptRejoin();
@@ -288,6 +307,9 @@ export default function Game() {
     }
 
     return () => {
+      clearInterval(keepAliveTimer);
+      window.removeEventListener("online", handleVisibilityOrOnline);
+      document.removeEventListener("visibilitychange", handleVisibilityOrOnline);
       socket.off("connect", handleConnect);
       socket.off("disconnect", handleDisconnect);
       socket.off("room-updated", handleRoomUpdate);
@@ -297,19 +319,29 @@ export default function Game() {
     };
   }, [targetRoomCode, myPlayerId]);
 
-  // Auction countdown.
+  // Auction countdown + auto-resync if auction stays at 0s due to brief drop.
   useEffect(() => {
     if (!auction?.endsAt) return;
 
     let lastSec = null;
+    let resyncTriggered = false;
     const updateCountdown = () => {
-      const remaining = Math.max(
-        0,
-        Math.ceil((auction.endsAt - Date.now()) / 1000)
-      );
+      const now = Date.now();
+      const remaining = Math.max(0, Math.ceil((auction.endsAt - now) / 1000));
       setAuctionTime(remaining);
       if (remaining > 0 && remaining <= 3 && remaining !== lastSec) {
         playAuctionTick();
+      }
+      if (now > auction.endsAt + 1500 && !resyncTriggered && targetRoomCode) {
+        resyncTriggered = true;
+        if (socket.connected) {
+          socket.emit("rejoin-room", {
+            roomCode: targetRoomCode,
+            playerId: myPlayerId,
+          });
+        } else {
+          socket.connect();
+        }
       }
       lastSec = remaining;
     };
@@ -317,7 +349,7 @@ export default function Game() {
     updateCountdown();
     const interval = setInterval(updateCountdown, 200);
     return () => clearInterval(interval);
-  }, [auction?.endsAt]);
+  }, [auction?.endsAt, targetRoomCode, myPlayerId]);
 
   // Turn timer countdown.
   useEffect(() => {
@@ -561,7 +593,31 @@ export default function Game() {
       <main className="game-error">
         <h2>Game room not found</h2>
         <p>{actionError || "Please create or join a room again."}</p>
-        <button onClick={() => navigate("/")}>Back to Home</button>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+          {targetRoomCode && (
+            <button
+              onClick={() => {
+                setRejoining(true);
+                socket.emit(
+                  "rejoin-room",
+                  { roomCode: targetRoomCode, playerId: myPlayerId },
+                  (res) => {
+                    setRejoining(false);
+                    if (res?.success && res.room) {
+                      setRoom(res.room);
+                      setActionError("");
+                    } else {
+                      setActionError(res?.message || "Room unavailable.");
+                    }
+                  }
+                );
+              }}
+            >
+              Retry Reconnect
+            </button>
+          )}
+          <button onClick={() => navigate("/")}>Back to Home</button>
+        </div>
       </main>
     );
   }

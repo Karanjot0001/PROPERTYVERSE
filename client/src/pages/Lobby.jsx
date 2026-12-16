@@ -12,7 +12,7 @@ import {
   Link2,
 } from "lucide-react";
 
-import { socket } from "../socket";
+import { getServerUrl, socket } from "../socket";
 import { VALID_MAP_SIZES, formatMoney } from "../data/board";
 import {
   clearRoomSession,
@@ -57,7 +57,9 @@ export default function Lobby() {
         (response) => {
           setRejoining(false);
           if (!response?.success || !response.room) {
-            clearRoomSession();
+            if (response?.message === "Room no longer exists.") {
+              clearRoomSession();
+            }
             setError(response?.message || "Could not rejoin this room.");
             return;
           }
@@ -104,6 +106,10 @@ export default function Lobby() {
     socket.on("room-updated", handleRoomUpdate);
     socket.on("game-started", handleGameStarted);
 
+    const keepAliveTimer = setInterval(() => {
+      fetch(`${getServerUrl()}/health`).catch(() => {});
+    }, 3 * 60 * 1000);
+
     if (socket.connected) {
       attemptRejoin();
     } else {
@@ -111,6 +117,7 @@ export default function Lobby() {
     }
 
     return () => {
+      clearInterval(keepAliveTimer);
       socket.off("connect", handleConnect);
       socket.off("disconnect", handleDisconnect);
       socket.off("room-updated", handleRoomUpdate);

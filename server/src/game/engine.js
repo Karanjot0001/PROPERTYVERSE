@@ -679,7 +679,9 @@ function hydrateRoomFromSnapshot(snapshot) {
     game: snapshot.game
       ? {
           ...snapshot.game,
-          auction: null,
+          auction: snapshot.game.auction
+            ? { ...snapshot.game.auction, timer: null }
+            : null,
         }
       : null,
   };

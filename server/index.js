@@ -45,8 +45,8 @@ const {
 } = require("./src/game/engine");
 const db = require("./src/db/supabase");
 
-const LOBBY_DISCONNECT_GRACE_MS = 20000;
-const EMPTY_ROOM_TTL_MS = 30 * 60 * 1000;
+const LOBBY_DISCONNECT_GRACE_MS = 60000;
+const EMPTY_ROOM_TTL_MS = 2 * 60 * 60 * 1000;
 
 const app = express();
 const server = http.createServer(app);
@@ -71,8 +71,9 @@ const io = new Server(server, {
     methods: ["GET", "POST"],
     credentials: true,
   },
-  pingInterval: 25000,
-  pingTimeout: 20000,
+  pingInterval: 10000,
+  pingTimeout: 10000,
+  connectTimeout: 45000,
 });
 
 const rooms = new Map();
@@ -80,7 +81,9 @@ const rooms = new Map();
 function emitRoomUpdate(code) {
   const room = rooms.get(code);
   if (!room) return;
-  io.to(code).emit("room-updated", serializeRoom(room));
+  const snapshot = serializeRoom(room);
+  io.to(code).emit("room-updated", snapshot);
+  db.saveRoomSnapshot(snapshot).catch(() => {});
 }
 
 function emitGameUpdate(room) {
@@ -195,6 +198,7 @@ function removePlayerFromRoom(room, playerId) {
     clearTurnTimer(room);
     clearRoomCleanupTimer(room);
     rooms.delete(room.code);
+    db.deleteRoomSnapshot(room.code).catch(() => {});
     return;
   }
 
@@ -569,6 +573,19 @@ io.on("connection", (socket) => {
 
     if (room.game) {
       addLog(room, `${player.name} reconnected.`, "system");
+      if (room.game.auction) {
+        if (
+          room.game.auction.endsAt &&
+          Date.now() > room.game.auction.endsAt
+        ) {
+          finishAuction(room);
+        } else if (!room.game.auction.timer) {
+          startAuctionTimer(room);
+        }
+      }
+      if (!room.turnTimer && room.settings?.turnTimerSeconds > 0) {
+        startTurnTimer(room);
+      }
     }
 
     callback?.({
@@ -1536,6 +1553,17 @@ io.on("connection", (socket) => {
     }
   });
 });
+
+// Watchdog: ensure auctions never freeze at 0s if a timer callback was delayed/missed
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    const auction = room.game?.auction;
+    if (auction?.endsAt && now > auction.endsAt + 1000) {
+      finishAuction(room);
+    }
+  }
+}, 1500);
 
 const PORT = process.env.PORT || 3000;
 

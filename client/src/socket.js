@@ -9,9 +9,10 @@ export const socket = io(SERVER_URL, {
   autoConnect: false,
   reconnection: true,
   reconnectionAttempts: Infinity,
-  reconnectionDelay: 800,
-  reconnectionDelayMax: 5000,
-  transports: ["websocket", "polling"],
+  reconnectionDelay: 500,
+  reconnectionDelayMax: 2500,
+  timeout: 15000,
+  transports: ["polling", "websocket"],
   auth: (cb) => {
     cb({ playerId: getPlayerId() });
   },
