@@ -241,6 +241,7 @@ export default function Lobby() {
   const settings = room.settings || {
     startingMoney: 1500,
     vacationJackpot: true,
+    allowMortgage: true,
     turnTimerSeconds: 0,
   };
 
@@ -444,6 +445,35 @@ export default function Lobby() {
                       }`}
                       onClick={() =>
                         updateSettings({ vacationJackpot: opt.val })
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="rule-row">
+                <span>Allow Mortgages</span>
+                <strong>{settings.allowMortgage !== false ? "ON" : "OFF"}</strong>
+              </div>
+
+              {isHost && (
+                <div className="lobby-map-picker lobby-picker-2">
+                  {[
+                    { label: "ON", val: true },
+                    { label: "OFF", val: false },
+                  ].map((opt) => (
+                    <button
+                      type="button"
+                      key={`mort-${opt.label}`}
+                      className={`lobby-map-chip ${
+                        (settings.allowMortgage !== false) === opt.val
+                          ? "active"
+                          : ""
+                      }`}
+                      onClick={() =>
+                        updateSettings({ allowMortgage: opt.val })
                       }
                     >
                       {opt.label}

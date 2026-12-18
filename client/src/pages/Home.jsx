@@ -25,6 +25,7 @@ export default function Home() {
   const [playerName, setPlayerName] = useState("");
   const [roomCode, setRoomCode] = useState(() => inviteCode);
   const [mapSize, setMapSize] = useState(DEFAULT_MAP_SIZE);
+  const [allowMortgage, setAllowMortgage] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -61,7 +62,12 @@ export default function Home() {
 
       const data =
         mode === "create"
-          ? { playerName: name, playerId, mapSize }
+          ? {
+              playerName: name,
+              playerId,
+              mapSize,
+              settings: { allowMortgage },
+            }
           : { playerName: name, roomCode: code, playerId };
 
       socket.emit(eventName, data, (response) => {
@@ -258,6 +264,27 @@ export default function Home() {
                       >
                         <strong>{size}</strong>
                         <span>{MAP_LABELS[size].subtitle}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <label>ALLOW PROPERTY MORTGAGES?</label>
+                  <div className="map-size-grid map-size-grid-2">
+                    {[
+                      { label: "ON", desc: "Mortgages allowed", val: true },
+                      { label: "OFF", desc: "No mortgages", val: false },
+                    ].map((opt) => (
+                      <button
+                        type="button"
+                        key={opt.label}
+                        className={`map-size-option ${
+                          allowMortgage === opt.val ? "selected" : ""
+                        }`}
+                        onClick={() => setAllowMortgage(opt.val)}
+                        disabled={loading}
+                      >
+                        <strong>{opt.label}</strong>
+                        <span>{opt.desc}</span>
                       </button>
                     ))}
                   </div>

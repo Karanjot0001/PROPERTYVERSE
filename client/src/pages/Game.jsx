@@ -668,6 +668,7 @@ export default function Game() {
         <PropertyManagerModal
           roomCode={room.code}
           mapSize={boardConfig.mapSize}
+          allowMortgage={room.settings?.allowMortgage !== false}
           me={me}
           propertyStates={game?.propertyStates}
           onClose={() => setShowManager(false)}
@@ -1551,9 +1552,19 @@ export default function Game() {
 
               <button
                 onClick={() => setShowManager(true)}
-                disabled={!me || me.bankrupt}
+                disabled={
+                  !me || me.bankrupt || room.settings?.allowMortgage === false
+                }
+                title={
+                  room.settings?.allowMortgage === false
+                    ? "Mortgages are disabled in this room"
+                    : "Mortgage properties"
+                }
               >
-                <Landmark /> Mortgage
+                <Landmark />{" "}
+                {room.settings?.allowMortgage === false
+                  ? "Mortgage (Off)"
+                  : "Mortgage"}
               </button>
 
               <button onClick={() => setShowManager(true)}>

@@ -7,6 +7,7 @@ import CountryFlag from "./CountryFlag";
 export default function PropertyManagerModal({
   roomCode,
   mapSize,
+  allowMortgage = true,
   me,
   propertyStates,
   onClose,
@@ -47,6 +48,11 @@ export default function PropertyManagerModal({
 
         <div className="manager-balance">
           Available Cash: <strong>{formatMoney(me.money)}</strong>
+          {!allowMortgage && (
+            <span className="mortgaged-pill" style={{ marginLeft: 8 }}>
+              MORTGAGES OFF
+            </span>
+          )}
         </div>
 
         {feedback && <p className="auction-error">{feedback}</p>}
@@ -129,7 +135,7 @@ export default function PropertyManagerModal({
                       >
                         <Landmark size={13} /> Unmortgage ({formatMoney(unmortgageCost)})
                       </button>
-                    ) : (
+                    ) : allowMortgage ? (
                       <button
                         type="button"
                         className="mgr-btn mgr-mortgage"
@@ -138,7 +144,7 @@ export default function PropertyManagerModal({
                       >
                         <Landmark size={13} /> Mortgage (+{formatMoney(mortgageVal)})
                       </button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );

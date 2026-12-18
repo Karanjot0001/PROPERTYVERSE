@@ -26,10 +26,12 @@ function normalizeRoomSettings(raw = {}) {
     : STARTING_MONEY;
   const vacationJackpot =
     raw.vacationJackpot === undefined ? true : Boolean(raw.vacationJackpot);
+  const allowMortgage =
+    raw.allowMortgage === undefined ? true : Boolean(raw.allowMortgage);
   const turnTimerSeconds = VALID_TURN_TIMERS.includes(Number(raw.turnTimerSeconds))
     ? Number(raw.turnTimerSeconds)
     : 0;
-  return { startingMoney, vacationJackpot, turnTimerSeconds };
+  return { startingMoney, vacationJackpot, allowMortgage, turnTimerSeconds };
 }
 
 function createId(prefix = "id") {
@@ -392,6 +394,10 @@ function sellHouse(room, player, propertyIndex) {
 function mortgageProperty(room, player, propertyIndex) {
   if (!room || room.status !== "playing" || !room.game) {
     return { error: "Game is not running." };
+  }
+
+  if (room.settings && room.settings.allowMortgage === false) {
+    return { error: "Mortgages are disabled in this room." };
   }
 
   const space = getSpace(propertyIndex, room.mapSize);
