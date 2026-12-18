@@ -465,6 +465,59 @@ function unmortgageProperty(room, player, propertyIndex) {
   return { success: true, cost };
 }
 
+function sellProperty(room, player, propertyIndex) {
+  if (!room || room.status !== "playing" || !room.game) {
+    return { error: "Game is not running." };
+  }
+  if (player.bankrupt) return { error: "Bankrupt players cannot sell properties." };
+  if (room.game.auction) return { error: "Finish the auction before selling properties." };
+
+  const space = getSpace(propertyIndex, room.mapSize);
+  if (!space || !isPurchasable(space)) {
+    return { error: "Invalid property." };
+  }
+
+  const state = room.game.propertyStates[propertyIndex];
+  if (!state || state.ownerId !== player.id) {
+    return { error: "You do not own this property." };
+  }
+
+  if (state.mortgaged) {
+    return { error: "Unmortgage this property before selling it." };
+  }
+
+  if (space.type === "property" && groupHasBuildings(room, space.group)) {
+    return { error: "Sell all buildings in this color group before selling the property." };
+  }
+
+  const saleValue = Math.floor(space.price / 2);
+  player.money += saleValue;
+  player.properties = player.properties.filter((idx) => idx !== propertyIndex);
+  room.game.propertyStates[propertyIndex] = {
+    ownerId: null,
+    houses: 0,
+    mortgaged: false,
+  };
+
+  // Cancel any pending trades referencing this sold property
+  room.game.trades.forEach((t) => {
+    if (
+      t.status === "pending" &&
+      (t.offerProperties.includes(propertyIndex) ||
+        t.requestProperties.includes(propertyIndex))
+    ) {
+      t.status = "cancelled";
+    }
+  });
+
+  addLog(
+    room,
+    `${player.name} sold ${space.name} back to the bank (+$${saleValue}).`,
+    "purchase"
+  );
+  return { success: true, saleValue };
+}
+
 function validateTradeOffer(room, trade) {
   const fromPlayer = findPlayerById(room, trade.fromPlayerId);
   const toPlayer = findPlayerById(room, trade.toPlayerId);
@@ -1065,6 +1118,7 @@ module.exports = {
   sellHouse,
   mortgageProperty,
   unmortgageProperty,
+  sellProperty,
   validateTradeOffer,
   calculatePlayerNetWorth,
   declareBankruptcy,

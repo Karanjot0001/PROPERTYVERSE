@@ -34,6 +34,7 @@ const {
   sellHouse,
   mortgageProperty,
   unmortgageProperty,
+  sellProperty,
   validateTradeOffer,
   declareBankruptcy,
   hydrateRoomFromSnapshot,
@@ -1207,6 +1208,22 @@ io.on("connection", (socket) => {
     }
     emitGameUpdate(room);
     callback?.({ success: true, cost: result.cost });
+  });
+
+  // SELL PROPERTY TO BANK
+  socket.on("sell-property", ({ roomCode, propertyIndex } = {}, callback) => {
+    const code = String(roomCode || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    const player = resolveAuthorizedPlayer(room, socket);
+    if (!player) {
+      return callback?.({ success: false, message: "Player not found." });
+    }
+    const result = sellProperty(room, player, Number(propertyIndex));
+    if (result.error) {
+      return callback?.({ success: false, message: result.error });
+    }
+    emitGameUpdate(room);
+    callback?.({ success: true, saleValue: result.saleValue });
   });
 
   // PROPOSE TRADE

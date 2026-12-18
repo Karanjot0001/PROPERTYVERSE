@@ -135,16 +135,29 @@ export default function PropertyManagerModal({
                       >
                         <Landmark size={13} /> Unmortgage ({formatMoney(unmortgageCost)})
                       </button>
-                    ) : allowMortgage ? (
-                      <button
-                        type="button"
-                        className="mgr-btn mgr-mortgage"
-                        disabled={houses > 0}
-                        onClick={() => runAction("mortgage-property", idx)}
-                      >
-                        <Landmark size={13} /> Mortgage (+{formatMoney(mortgageVal)})
-                      </button>
-                    ) : null}
+                    ) : (
+                      <>
+                        {allowMortgage && (
+                          <button
+                            type="button"
+                            className="mgr-btn mgr-mortgage"
+                            disabled={houses > 0}
+                            onClick={() => runAction("mortgage-property", idx)}
+                          >
+                            <Landmark size={13} /> Mortgage (+{formatMoney(mortgageVal)})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="mgr-btn mgr-sell"
+                          disabled={houses > 0}
+                          onClick={() => runAction("sell-property", idx)}
+                          title="Sell property back to the bank for 50% value"
+                        >
+                          Sell (+{formatMoney(mortgageVal)})
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
