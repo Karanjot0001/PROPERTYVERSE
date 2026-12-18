@@ -409,8 +409,8 @@ export default function Lobby() {
               </div>
 
               {isHost && (
-                <div className="lobby-map-picker lobby-picker-3">
-                  {[1500, 2000, 2500].map((amount) => (
+                <div className="lobby-map-picker">
+                  {[1500, 2000, 2500, 3000].map((amount) => (
                     <button
                       type="button"
                       key={amount}

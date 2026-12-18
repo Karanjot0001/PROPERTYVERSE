@@ -108,6 +108,7 @@ export default function Game() {
   const prevMoneyRef = useRef(null);
   const prevWinnerRef = useRef(false);
   const prevDiceRef = useRef(null);
+  const rolledLocallyRef = useRef(false);
 
   const players = useMemo(() => room?.players || [], [room?.players]);
   const game = room?.game;
@@ -381,7 +382,11 @@ export default function Game() {
       ? `${game.turnNumber}-${game.activePlayerIndex}-${game.dice.die1}-${game.dice.die2}-${game.doublesCount}`
       : null;
     if (diceKey && diceKey !== prevDiceRef.current) {
-      playDiceRoll();
+      if (rolledLocallyRef.current) {
+        rolledLocallyRef.current = false;
+      } else {
+        playDiceRoll();
+      }
       prevDiceRef.current = diceKey;
     }
   }, [game?.dice, game?.turnNumber, game?.activePlayerIndex, game?.doublesCount]);
@@ -434,6 +439,8 @@ export default function Game() {
       return;
     }
 
+    rolledLocallyRef.current = true;
+    playDiceRoll();
     setActionError("");
     setRolling(true);
 

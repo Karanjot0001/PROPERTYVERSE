@@ -17,7 +17,7 @@ const MAX_PLAYERS = 6;
 const MIN_PLAYERS = 2;
 const MAX_LOGS = 120;
 const MAX_CHAT = 100;
-const VALID_STARTING_MONEY = [1500, 2000, 2500];
+const VALID_STARTING_MONEY = [1500, 2000, 2500, 3000];
 const VALID_TURN_TIMERS = [0, 30, 60, 90];
 
 function normalizeRoomSettings(raw = {}) {
